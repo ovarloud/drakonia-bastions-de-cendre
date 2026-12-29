@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Bot,
+  Camera,
   Check,
   Clock,
   Coins,
@@ -42,6 +43,7 @@ import { computeEffectiveStats } from '../engine/heroLogic';
 import { useGameStore } from '../store/gameStore';
 import { soundEngine } from '../audio/soundEngine';
 import { BattleVfxCanvas } from './vfx/BattleVfxCanvas';
+import { CombatArena3D } from './combat3d/CombatArena3D';
 import type { CombatActionPreview, CombatUnit, HexCoord, SpellId } from '../types/game';
 
 // Pointy-top odd-r hex geometry in SVG viewBox units
@@ -136,6 +138,20 @@ export const CombatScreen: React.FC = () => {
   const [logOpen, setLogOpen] = useState(false);
   const [confirmFlee, setConfirmFlee] = useState(false);
   const [lastPointerType, setLastPointerType] = useState<string>('mouse');
+  const [cameraMode, setCameraMode] = useState<'cinematic' | 'tactical'>('cinematic');
+  const [webglFailed, setWebglFailed] = useState(false);
+
+  const handleWebGlFallback = useCallback(() => {
+    setWebglFailed(true);
+  }, []);
+
+  const handleHoverHex = useCallback((coord: HexCoord | null) => {
+    setHoverHex((prev) => {
+      if (!prev && !coord) return prev;
+      if (prev && coord && prev.col === coord.col && prev.row === coord.row) return prev;
+      return coord;
+    });
+  }, []);
 
   const playerHero = useMemo(() => {
     if (!chapter || !combat) return null;
@@ -149,6 +165,7 @@ export const CombatScreen: React.FC = () => {
   );
 
   useEffect(() => {
+    if (!webglFailed) return;
     const el = arenaContainerRef.current;
     if (!el) return;
 
@@ -169,13 +186,13 @@ export const CombatScreen: React.FC = () => {
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [combat?.phase]);
+  }, [combat?.phase, webglFailed]);
 
   useEffect(() => {
     if (!combat || combat.vfxQueue.length === 0) return;
     const timer = window.setTimeout(() => {
       clearVfx();
-    }, 1100);
+    }, 1600);
     return () => window.clearTimeout(timer);
   }, [combat?.vfxQueue, clearVfx]);
 
@@ -189,7 +206,7 @@ export const CombatScreen: React.FC = () => {
     const shouldAuto = combat.autoCombat || activeUnit.side === 'enemy';
     if (!shouldAuto) return;
 
-    const delay = settings.combatSpeed === 'fast' ? 280 : 620;
+    const delay = settings.combatSpeed === 'fast' ? 520 : 920;
     const timer = window.setTimeout(() => {
       combatStepAuto();
     }, delay);
@@ -422,7 +439,9 @@ export const CombatScreen: React.FC = () => {
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at center, rgba(18,14,21,0.34) 0%, rgba(11,9,12,0.82) 100%)',
+            combat.arenaTheme === 'volcanic_siege'
+              ? 'radial-gradient(circle at center, rgba(28,16,18,0.44) 0%, rgba(11,9,12,0.88) 100%)'
+              : 'radial-gradient(circle at center, rgba(22,15,22,0.38) 0%, rgba(11,9,12,0.85) 100%)',
         }}
       />
 
@@ -486,7 +505,7 @@ export const CombatScreen: React.FC = () => {
             })}
           </div>
 
-          {/* Right Controls: Range Inspect Toggle & Combat Log */}
+          {/* Right Controls: Range Inspect Toggle, 3D Camera Angle & Combat Log */}
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
@@ -505,6 +524,26 @@ export const CombatScreen: React.FC = () => {
               <Eye className="h-4 w-4 text-rose-300 shrink-0" />
               <span className="hidden md:inline">Portée</span>
             </button>
+
+            {!webglFailed && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSfx('click');
+                  setCameraMode((m) => (m === 'cinematic' ? 'tactical' : 'cinematic'));
+                }}
+                className={`rounded-lg px-2 py-2 min-h-[38px] flex items-center gap-1 text-[11px] font-display uppercase tracking-wide border transition ${
+                  cameraMode === 'tactical'
+                    ? 'border-gold-400 bg-obsidian-900/95 text-gold-200 shadow-[0_0_12px_rgba(243,210,132,0.3)]'
+                    : 'btn-obsidian text-parchment-200'
+                }`}
+                aria-label="Changer l'angle de caméra 3D"
+                title="Basculer entre vue 3D cinéma et vue haute tactique"
+              >
+                <Camera className="h-4 w-4 text-gold-300 shrink-0" />
+                <span className="hidden md:inline">{cameraMode === 'cinematic' ? '3D' : 'Haute'}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -563,7 +602,9 @@ export const CombatScreen: React.FC = () => {
       {/* Center Responsive Hex Arena */}
       <div
         ref={arenaContainerRef}
-        className="relative z-10 flex-1 w-full flex items-center justify-center p-1 sm:p-2 min-h-0"
+        className={`relative z-10 flex-1 w-full flex items-center justify-center min-h-0 ${
+          webglFailed ? 'p-1 sm:p-2' : 'p-0'
+        }`}
         onPointerDown={(e) => setLastPointerType(e.pointerType || 'mouse')}
       >
         {/* Enemy Zone Active Legend Badge */}
@@ -588,6 +629,26 @@ export const CombatScreen: React.FC = () => {
           </div>
         )}
 
+        {!webglFailed ? (
+          <div className="relative flex-1 w-full h-full min-h-0">
+            <CombatArena3D
+              key={`${combat.arenaTheme}_${combat.isSiege ? combat.siege?.wallLevel ?? 1 : 0}_${combat.obstacles.map((o) => `${o.col}-${o.row}`).join(',')}`}
+              combat={combat}
+              reachableKeys={reachableKeys}
+              targetKeys={targetKeys}
+              enemyReachableKeys={enemyReachableKeys}
+              deployCols={deployCols}
+              hoverHex={hoverHex}
+              mobileConfirmHex={mobileConfirmHex}
+              selectedDeployUid={selectedDeployUid}
+              inspectedUnitUid={inspectedUnitUid}
+              cameraMode={cameraMode}
+              onHoverHex={handleHoverHex}
+              onClickHex={handleHexClick}
+              onWebGlFallback={handleWebGlFallback}
+            />
+          </div>
+        ) : (
         <div
           className="relative shrink-0"
           style={{ width: boardSize.width, height: boardSize.height }}
@@ -881,6 +942,7 @@ export const CombatScreen: React.FC = () => {
             />
           </div>
         </div>
+        )}
 
         {/* Unified Rich Creature Stats & Abilities Hover/Inspect Tooltip (with integrated attack preview!) */}
         <AnimatePresence>

@@ -979,4 +979,43 @@ describe('gameStore unlocks & saveSystem', () => {
     expect(useGameStore.getState().canReplayCombat).toBe(false);
     expect(useGameStore.getState().combat).toBeNull();
   });
+
+  it('emits move VFX with movePath and populates attackerUid/defenderUid on combat actions', () => {
+    const hero = createHeroFromDefinition('aldric', 'player', 0, 0);
+    let state = startCombatBattle(
+      createCombatState({
+        arenaTheme: 'ash_plains',
+        title: 'Test 3D VFX',
+        attackerHero: hero,
+        attackerArmy: [{ unitId: 'ancient_crimson_dragon', count: 1 }],
+        defenderArmy: [{ unitId: 'goblin_raider', count: 12 }],
+        playerIsAttacker: true,
+      }),
+    );
+
+    const dragon = state.units.find((u) => u.side === 'player')!;
+    const goblin = state.units.find((u) => u.side === 'enemy')!;
+    state = { ...state, activeUnitId: dragon.uid };
+
+    // Move dragon to empty hex (3, 3)
+    const afterMove = executeCombatAction(state, { col: 3, row: 3 });
+    const moveEv = afterMove.vfxQueue.find((e) => e.type === 'move');
+    expect(moveEv).toBeDefined();
+    expect(moveEv!.attackerUid).toBe(dragon.uid);
+    expect(moveEv!.movePath && moveEv!.movePath.length).toBeGreaterThanOrEqual(2);
+
+    // Move-and-attack goblin directly with flame breath
+    const attackState = {
+      ...afterMove,
+      activeUnitId: dragon.uid,
+      vfxQueue: [],
+    };
+    const afterAttack = executeCombatAction(attackState, { col: goblin.col, row: goblin.row });
+    const moveAttackEv = afterAttack.vfxQueue.find((e) => e.type === 'move');
+    const breathEv = afterAttack.vfxQueue.find((e) => e.type === 'dragon_breath');
+    expect(moveAttackEv?.attackerUid).toBe(dragon.uid);
+    expect(breathEv?.attackerUid).toBe(dragon.uid);
+    expect(breathEv?.defenderUid).toBe(goblin.uid);
+  });
 });
+

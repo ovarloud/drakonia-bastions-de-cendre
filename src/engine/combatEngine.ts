@@ -384,8 +384,8 @@ export interface CreateCombatOptions {
   obstaclesSeed?: string;
 }
 
-const ROW_SLOTS_MELEE = [3, 2, 4, 1, 5, 0, 6];
-const ROW_SLOTS_RANGED = [1, 5, 3, 2, 4, 0, 6];
+const ROW_SLOTS_MELEE = [3, 5, 1, 4, 2, 0, 6];
+const ROW_SLOTS_RANGED = [1, 5, 3, 0, 6, 2, 4];
 
 export function createCombatState(options: CreateCombatOptions): CombatState {
   const isSiege = Boolean(options.isSiege);
@@ -1021,14 +1021,37 @@ export function executeCombatAction(
     : undefined;
 
   const aName = UNITS[active.unitId]?.name ?? active.unitId;
+  const startCoord: HexCoord = { col: active.col, row: active.row };
   const targetUnit = getUnitAt(state, targetHex);
   const gate = getGateWall(state);
+
+  const pushMoveVfxIfMoved = (dest: HexCoord) => {
+    if (dest.col === startCoord.col && dest.row === startCoord.row) return;
+    const blocked = getBlockedHexesForUnit(state, active);
+    const rawPath = findHexPath(startCoord, dest, blocked, active.flying, false);
+    const movePath =
+      rawPath && rawPath.length > 0
+        ? rawPath[0].col === startCoord.col && rawPath[0].row === startCoord.row
+          ? rawPath
+          : [startCoord, ...rawPath]
+        : [startCoord, dest];
+    vfx.push(
+      makeVfx({
+        type: 'move',
+        from: startCoord,
+        to: dest,
+        attackerUid: active.uid,
+        movePath,
+      }),
+    );
+  };
 
   // 1) Attack Siege Gate
   if (gate && gate.col === targetHex.col && gate.row === targetHex.row && active.owner === 'attacker') {
     const positions = getAttackPositionsForTarget(state, active, targetHex);
     if (positions.length === 0) return state;
     const attackPos = positions[0].coord;
+    pushMoveVfxIfMoved(attackPos);
     const mult = active.abilities.includes('siege_breaker') ? 2 : 1;
     const rawMin = Math.max(1, Math.round(active.damageMin * active.count * mult));
     const rawMax = Math.max(rawMin, Math.round(active.damageMax * active.count * mult));
@@ -1049,7 +1072,15 @@ export function executeCombatAction(
         : u,
     );
 
-    vfx.push(makeVfx({ type: 'slash', from: attackPos, to: targetHex, color: '#f59e0b' }));
+    vfx.push(
+      makeVfx({
+        type: 'slash',
+        from: attackPos,
+        to: targetHex,
+        color: '#f59e0b',
+        attackerUid: active.uid,
+      }),
+    );
     vfx.push(
       makeVfx({
         type: 'damage_text',
@@ -1083,13 +1114,23 @@ export function executeCombatAction(
       return u;
     });
     const tName = UNITS[targetUnit.unitId]?.name ?? targetUnit.unitId;
-    vfx.push(makeVfx({ type: 'heal', from: { col: active.col, row: active.row }, to: targetHex, color: '#34d399' }));
+    vfx.push(
+      makeVfx({
+        type: 'heal',
+        from: startCoord,
+        to: targetHex,
+        color: '#34d399',
+        attackerUid: active.uid,
+        defenderUid: targetUnit.uid,
+      }),
+    );
     vfx.push(
       makeVfx({
         type: 'heal_text',
         to: targetHex,
         text: `+${healed.actualHeal}`,
         color: '#4ade80',
+        defenderUid: targetUnit.uid,
       }),
     );
     log.push(
@@ -1126,9 +1167,11 @@ export function executeCombatAction(
       vfx.push(
         makeVfx({
           type: isFireShot ? 'fire_spell' : 'arrow',
-          from: { col: active.col, row: active.row },
+          from: startCoord,
           to: targetHex,
           color: isFireShot ? '#fb923c' : '#fde68a',
+          attackerUid: active.uid,
+          defenderUid: targetUnit.uid,
         }),
       );
       vfx.push(
@@ -1138,6 +1181,7 @@ export function executeCombatAction(
           text: `-${applied.actualDamage}`,
           color: isFireShot ? '#fb923c' : '#f8fafc',
           isKill: applied.unit.count === 0,
+          defenderUid: targetUnit.uid,
         }),
       );
       log.push(
@@ -1152,7 +1196,15 @@ export function executeCombatAction(
           );
           if (!splashTarget) continue;
           if (splashTarget.abilities.includes('fire_immune')) {
-            vfx.push(makeVfx({ type: 'damage_text', to: adj, text: 'IMMUNISÉ', color: '#94a3b8' }));
+            vfx.push(
+              makeVfx({
+                type: 'damage_text',
+                to: adj,
+                text: 'IMMUNISÉ',
+                color: '#94a3b8',
+                defenderUid: splashTarget.uid,
+              }),
+            );
             continue;
           }
           const splashDmg = Math.max(1, Math.round(applied.actualDamage * 0.35));
@@ -1165,6 +1217,7 @@ export function executeCombatAction(
               text: `-${splashApplied.actualDamage}`,
               color: '#f97316',
               isKill: splashApplied.unit.count === 0,
+              defenderUid: splashTarget.uid,
             }),
           );
         }
@@ -1177,6 +1230,7 @@ export function executeCombatAction(
     const positions = getAttackPositionsForTarget(state, active, targetHex);
     if (positions.length === 0) return state;
     const attackPos = positions[0].coord;
+    pushMoveVfxIfMoved(attackPos);
     let movedActive: CombatUnit = {
       ...active,
       col: attackPos.col,
@@ -1205,6 +1259,7 @@ export function executeCombatAction(
             to: attackPos,
             text: `+${drained.actualHeal}`,
             color: '#a78bfa',
+            defenderUid: active.uid,
           }),
         );
       }
@@ -1226,6 +1281,8 @@ export function executeCombatAction(
         to: targetHex,
         secondary: secondHex ?? undefined,
         color: isBreath ? '#f97316' : '#ef4444',
+        attackerUid: active.uid,
+        defenderUid: targetUnit.uid,
       }),
     );
     vfx.push(
@@ -1235,6 +1292,7 @@ export function executeCombatAction(
         text: `-${applied.actualDamage}`,
         color: '#ef4444',
         isKill: updatedTarget.count === 0,
+        defenderUid: targetUnit.uid,
       }),
     );
     log.push(
@@ -1249,7 +1307,15 @@ export function executeCombatAction(
       if (secondUnit) {
         const sName = UNITS[secondUnit.unitId]?.name ?? secondUnit.unitId;
         if (secondUnit.abilities.includes('fire_immune')) {
-          vfx.push(makeVfx({ type: 'damage_text', to: secondHex, text: 'IMMUNISÉ', color: '#94a3b8' }));
+          vfx.push(
+            makeVfx({
+              type: 'damage_text',
+              to: secondHex,
+              text: 'IMMUNISÉ',
+              color: '#94a3b8',
+              defenderUid: secondUnit.uid,
+            }),
+          );
           log.push(`Le souffle traverse ${sName}, mais il est immunisé au feu !`);
         } else {
           const breathRange = calculateDamageRange(
@@ -1270,6 +1336,7 @@ export function executeCombatAction(
               text: `-${breathApplied.actualDamage}`,
               color: '#fb923c',
               isKill: breathApplied.unit.count === 0,
+              defenderUid: secondUnit.uid,
             }),
           );
           log.push(
@@ -1297,6 +1364,7 @@ export function executeCombatAction(
             text: `-${cleaveApplied.actualDamage}`,
             color: '#f87171',
             isKill: cleaveApplied.unit.count === 0,
+            defenderUid: cleaveTarget.uid,
           }),
         );
       }
@@ -1320,7 +1388,16 @@ export function executeCombatAction(
         return u;
       });
 
-      vfx.push(makeVfx({ type: 'slash', from: targetHex, to: attackPos, color: '#fca5a5' }));
+      vfx.push(
+        makeVfx({
+          type: 'slash',
+          from: targetHex,
+          to: attackPos,
+          color: '#fca5a5',
+          attackerUid: targetUnit.uid,
+          defenderUid: active.uid,
+        }),
+      );
       vfx.push(
         makeVfx({
           type: 'damage_text',
@@ -1328,6 +1405,7 @@ export function executeCombatAction(
           text: `-${retApplied.actualDamage}`,
           color: '#fca5a5',
           isKill: movedActive.count === 0,
+          defenderUid: active.uid,
         }),
       );
       log.push(
@@ -1342,6 +1420,7 @@ export function executeCombatAction(
   const reachable = getReachableMoveHexes(state, active);
   if (!reachable.has(hexKey(targetHex))) return state;
 
+  pushMoveVfxIfMoved(targetHex);
   units = units.map((u) =>
     u.uid === active.uid
       ? { ...u, col: targetHex.col, row: targetHex.row, actedThisRound: true }

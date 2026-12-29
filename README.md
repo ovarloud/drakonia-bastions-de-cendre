@@ -28,7 +28,10 @@ Jeu de stratégie tactique et de gestion de château **au tour par tour Dark Fan
   - **Citadelles miniatures majestueuses** par faction évoluant visuellement avec le niveau des remparts (`0–3`).
   - **Trésors et lieux stylisés** : coffres débordants d'or scintillant, piédestaux de reliques avec rayon lumineux, mines à bannière de faction, portails de boss, prisons montrant le portrait du Héros Légendaire, gardes et héros ennemis illustrés.
   - **Minimap interactive** (persistante en bas à droite sur PC, activable sur mobile) et **affichage de l'Or agrandi** avec revenu journalier mis en valeur.
-- **Combat hexagonal enrichi** :
+- **Arène de combat tactique en 3D (Three.js)** :
+  - **26 figurines 3D articulées** distinctes (dragons à mâchoire et ailes mobiles, géants et démons colossaux **jusqu'à `1,88×` la taille de l'infanterie** avec socle runique doré et aura vivante, chevaliers, cavaliers warg, archers/arbalétriers, prêtresses/chamans et infanterie).
+  - **Animations et gestes dédiés** : marche/galop/vol le long du chemin hexagonal, frappe de mêlée avec fente, tir à l'arc/arbalète/fronde avec recul, souffle draconique ouvrant la mâchoire, incantation magique, posture de défense, recul d'impact et chute à la mort.
+  - **Décors et reliefs réalistes** : textures procédurales PBR (basalte, roche fissurée, maçonnerie d'obsidienne, magma animé), plateau surélevé avec falaises et fosse de lave, amas rocheux multi-facettes projetant des ombres douces, fortifications de siège 3D (remparts, porte destructible, tours enflammées), effets de sorts/projectiles 3D et bascule **Vue 3D / Vue Haute** (avec repli SVG automatique si WebGL est indisponible).
   - **Portée de déplacement ennemie** affichée en rouge/magenta au survol (ou via le bouton **`Portée`** sur mobile).
   - **Infobulles complètes au survol** sur les héros ennemis, citadelles, trésors/lieux et créatures en combat (caractéristiques, capacités spéciales expliquées en français, menace relative, estimation dégâts/pertes/riposte).
   - **Rejeu manuel après Combat Automatique** : bouton **`Rejouer le combat (manuel)`** sur l'écran de résultat (Victoire ou Défaite) restaurant les armées et le mana initiaux en phase de déploiement.

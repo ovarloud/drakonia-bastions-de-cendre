@@ -560,6 +560,7 @@ export interface CombatSiegeState {
 }
 
 export type CombatVfxType =
+  | 'move'
   | 'slash'
   | 'arrow'
   | 'fire_spell'
@@ -581,6 +582,9 @@ export interface CombatVfxEvent {
   text?: string;
   color?: string;
   isKill?: boolean;
+  attackerUid?: string;
+  defenderUid?: string;
+  movePath?: HexCoord[];
   createdAt: number;
 }
 

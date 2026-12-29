@@ -35,6 +35,7 @@ interface ActiveVfx {
 }
 
 const VFX_DURATION_MS: Record<CombatVfxType, number> = {
+  move: 420,
   dragon_breath: 820,
   fire_spell: 680,
   meteor: 900,
