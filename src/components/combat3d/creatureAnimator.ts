@@ -140,10 +140,10 @@ function smoothstep(t: number): number {
 
 function getHoverElevation(rig: CreatureFigurineRig): number {
   if (!rig.flying) return 0;
-  if (rig.archetype === 'dragon') return rig.tier >= 6 ? 0.20 : 0.14;
-  if (rig.archetype === 'titan') return 0.18;
-  if (rig.archetype === 'knight') return 0.14;
-  return 0.12;
+  if (rig.archetype === 'dragon') return rig.tier >= 6 ? 0.14 : 0.09;
+  if (rig.archetype === 'titan') return 0.12;
+  if (rig.archetype === 'knight') return 0.09;
+  return 0.08;
 }
 
 export class FigurineAnimController {
@@ -562,7 +562,7 @@ export class FigurineAnimController {
 
             if (rig.flying) {
               const swoop = Math.sin(t * Math.PI);
-              modelGroup.position.y += swoop * 0.44;
+              modelGroup.position.y += swoop * 0.36;
               modelGroup.rotation.x += 0.20 * swoop;
               const angleDiff = ((entry.desiredFacing - entry.currentFacing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
               modelGroup.rotation.z += THREE.MathUtils.clamp(-angleDiff * 0.45, -0.35, 0.35);
@@ -571,7 +571,7 @@ export class FigurineAnimController {
               wingBias = 0.14;
             } else {
               const stridePhase = t * totalSegs * Math.PI * 2.2;
-              const hop = Math.abs(Math.sin(stridePhase)) * 0.11;
+              const hop = Math.abs(Math.sin(stridePhase)) * 0.08;
               modelGroup.position.y += hop;
               if (parts.torso) {
                 parts.torso.rotation.x += 0.16;

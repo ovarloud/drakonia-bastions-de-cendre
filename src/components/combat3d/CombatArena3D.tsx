@@ -76,8 +76,8 @@ function computeCameraPose(
 
   const halfW = BOARD_WIDTH_3D * 0.5 + (isCinematic ? 0.55 : 1.05);
   const halfD = BOARD_DEPTH_3D * 0.5 + (isCinematic ? 0.35 : 0.85);
-  const tallUnitH = isCinematic ? 2.9 : 2.1;
-  const lookY = isCinematic ? 0.55 : 0.15;
+  const tallUnitH = isCinematic ? 1.75 : 1.35;
+  const lookY = isCinematic ? 0.35 : 0.10;
 
   // Front-edge horizontal fit (closest row to camera)
   const distW = halfW / (TAN_HALF_FOV * aspect) + halfD * cosP;
@@ -89,7 +89,7 @@ function computeCameraPose(
   const distTop =
     (halfD * sinP + hAbove * cosP) / TAN_HALF_FOV - (halfD * cosP - hAbove * sinP);
 
-  const pad = aspect < 0.8 ? 0.99 : 0.94;
+  const pad = aspect < 0.8 ? 0.98 : 0.91;
   const dist = Math.max(distW, distBottom, distTop) * pad;
 
   return {
@@ -333,25 +333,57 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
     const camera = new THREE.PerspectiveCamera(FOV_DEG, 16 / 9, 0.5, 160);
     cameraRef.current = camera;
 
+    // Procedural Dark-Fantasy Forge PMREM Environment Map for gleaming PBR armor & scales
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x140d10);
+    const panelGeo = new THREE.PlaneGeometry(14, 14);
+    const envPanels: Array<{ pos: [number, number, number]; rot: [number, number, number]; color: number; mult: number }> = [
+      { pos: [0, 14, 0], rot: [Math.PI / 2, 0, 0], color: 0xffe0b2, mult: 1.5 }, // warm overhead gold
+      { pos: [-14, 5, 4], rot: [0, Math.PI / 2, 0], color: 0xff8a4c, mult: 1.35 }, // warm left ember
+      { pos: [14, 6, 4], rot: [0, -Math.PI / 2, 0], color: 0x8aa4d6, mult: 1.15 }, // cool right twilight
+      { pos: [0, -10, 0], rot: [-Math.PI / 2, 0, 0], color: 0x8f2d14, mult: 1.0 }, // molten floor bounce
+      { pos: [0, 7, -14], rot: [0, 0, 0], color: 0xffd199, mult: 1.25 }, // subtle back rim
+    ];
+    const envMats: THREE.MeshBasicMaterial[] = [];
+    for (const p of envPanels) {
+      const m = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(p.color).multiplyScalar(p.mult),
+        side: THREE.DoubleSide,
+      });
+      envMats.push(m);
+      const mesh = new THREE.Mesh(panelGeo, m);
+      mesh.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      mesh.rotation.set(p.rot[0], p.rot[1], p.rot[2]);
+      envScene.add(mesh);
+    }
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envRT.texture;
+    panelGeo.dispose();
+    for (const m of envMats) m.dispose();
+    pmrem.dispose();
+
     // Dark Fantasy 3-Point Lighting Rig
-    const hemiLight = new THREE.HemisphereLight(0x9ba4c9, 0x2f1c20, 0.95);
+    const hemiLight = new THREE.HemisphereLight(0xa6b3d9, 0x362024, 1.05);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffcf8f, 2.6);
+    const keyLight = new THREE.DirectionalLight(0xffd699, 2.45);
     keyLight.position.set(11, 19, 13);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
+    const shadowSize = window.innerWidth >= 768 ? 2048 : 1024;
+    keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     keyLight.shadow.camera.left = -14;
     keyLight.shadow.camera.right = 14;
     keyLight.shadow.camera.top = 10;
     keyLight.shadow.camera.bottom = -10;
     keyLight.shadow.camera.near = 2;
     keyLight.shadow.camera.far = 52;
-    keyLight.shadow.bias = -0.0006;
-    keyLight.shadow.normalBias = 0.03;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.025;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xff6b35, 1.1);
+    const rimLight = new THREE.DirectionalLight(0xff7a3d, 1.35);
     rimLight.position.set(-8, 11, -16);
     scene.add(rimLight);
 
@@ -536,7 +568,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         if (!el) continue;
 
         resolveUnitCoordFromRigOrState(u, anim, worldPosScratch);
-        projVec.set(worldPosScratch.x, 0.04, worldPosScratch.z + 0.62);
+        projVec.set(worldPosScratch.x, 0.04, worldPosScratch.z + 0.54);
         projVec.project(camera);
 
         if (projVec.z < -1 || projVec.z > 1) {
@@ -570,7 +602,7 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
         const alpha = t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38;
 
         const w = hexToWorld3D(p.coord);
-        projVec.set(w.x, 1.55 + p.worldOffsetY + riseEase * 1.15, w.z);
+        projVec.set(w.x, 1.12 + p.worldOffsetY + riseEase * 0.95, w.z);
         projVec.project(camera);
 
         if (projVec.z < -1 || projVec.z > 1) {
@@ -610,6 +642,8 @@ export const CombatArena3D: React.FC<CombatArena3DProps> = ({
 
       vfx.dispose();
       env.dispose();
+      scene.environment = null;
+      envRT.dispose();
       renderer.dispose();
       if (canvas.parentElement === mount) {
         mount.removeChild(canvas);
