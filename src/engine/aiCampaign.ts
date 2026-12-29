@@ -1,4 +1,4 @@
-import { BUILDING_ORDER, UNITS } from '../data';
+import { BUILDING_ORDER, getFactionUnitForDwelling, UNITS } from '../data';
 import type { ChapterRuntimeState, HeroState, Point2D, TownState } from '../types/game';
 import { findAdventurePath } from './adventureMap';
 import { buildBuilding, computeDailyIncome, processWeeklyGrowth, recruitCreature } from './townLogic';
@@ -121,7 +121,14 @@ export function runAiCampaignTurn(
     // Recruit on day 1 of a new week or when garrison is small
     const totalGarrison = working.garrison.reduce((acc, s) => acc + (s?.count ?? 0), 0);
     if (isNewWeek || totalGarrison < 8) {
-      const unitIds = Object.keys(working.availableUnits).sort((a, b) => {
+      const unitIdSet = new Set<string>(Object.keys(working.availableUnits));
+      for (const bId of working.buildings) {
+        const dwellingUnitId = getFactionUnitForDwelling(working.factionId, bId);
+        if (dwellingUnitId) {
+          unitIdSet.add(dwellingUnitId);
+        }
+      }
+      const unitIds = Array.from(unitIdSet).sort((a, b) => {
         const tierA = UNITS[a]?.tier ?? 0;
         const tierB = UNITS[b]?.tier ?? 0;
         return tierB - tierA;

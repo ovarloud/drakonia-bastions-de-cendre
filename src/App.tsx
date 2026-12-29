@@ -203,7 +203,7 @@ export function App() {
               initial={{ opacity: 0, y: -16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.96 }}
-              className={`fixed left-1/2 -translate-x-1/2 z-[70] max-w-[calc(100vw-2rem)] sm:max-w-md pointer-events-auto ${
+              className={`fixed inset-x-0 mx-auto w-fit z-[70] max-w-[calc(100vw-2rem)] sm:max-w-md pointer-events-auto ${
                 screen === 'combat' ? 'bottom-20 sm:bottom-24' : 'top-16'
               }`}
             >

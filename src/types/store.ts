@@ -4,6 +4,7 @@ import type {
   CampaignProgress,
   ChapterRuntimeState,
   CombatState,
+  FactionId,
   GameModal,
   GameSettings,
   HeroTalentId,
@@ -27,12 +28,13 @@ export interface GameStoreState {
   questJournalOpen: boolean;
   codexOpen: boolean;
   saveModalOpen: boolean;
+  canReplayCombat: boolean;
 }
 
 export interface GameStoreActions {
   setScreen(screen: ScreenId): void;
   startNewCampaign(): void;
-  startChapter(chapterId: number): void;
+  startChapter(chapterId: number, factionOverride?: FactionId): void;
   continueLastGame(): void;
   selectHero(heroId: string): void;
   previewPathTo(x: number, y: number): void;
@@ -74,6 +76,7 @@ export interface GameStoreActions {
   combatToggleAuto(): void;
   combatStepAuto(): void;
   combatFlee(): void;
+  combatReplayManual(): void;
   combatCloseResult(): void;
   clearVfx(): void;
   saveToSlot(slotId: string, label?: string): void;

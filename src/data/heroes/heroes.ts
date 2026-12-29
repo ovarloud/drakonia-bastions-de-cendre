@@ -203,7 +203,7 @@ export const HERO_DEFINITIONS: Record<string, HeroDefinition> = {
     factionId: 'goblinoid',
     isLegendary: false,
     isEnemyBoss: false,
-    portrait: ART.enemyGoblinRaider,
+    portrait: ART.heroGrishnak,
     lore: 'Roi autoproclamé des vallées couvertes de suie, Grishnak profite de l’affaiblissement de l’Ordre Draconique pour rançonner les mines frontalières.',
     unlockHint: 'Ennemi du Chapitre 1.',
     specialty: {
@@ -234,9 +234,9 @@ export const HERO_DEFINITIONS: Record<string, HeroDefinition> = {
     factionId: 'obsidian_legion',
     isLegendary: false,
     isEnemyBoss: true,
-    portrait: ART.enemyObsidianGolem,
+    portrait: ART.heroVarek,
     lore: 'Général impitoyable au cœur de basalte, Varek commande les golems runiques et les wyvernes d’os des Marches d’Obsidienne. Il traque les stèles scellant Vaelora.',
-    unlockHint: 'Seigneur rival du Chapitre 2.',
+    unlockHint: 'Seigneur rival des Chapitres 2 et 5.',
     specialty: {
       name: 'Rempart de Basalte',
       description: '+2 Défense à toute sa légion d’obsidienne.',
@@ -268,7 +268,7 @@ export const HERO_DEFINITIONS: Record<string, HeroDefinition> = {
     isEnemyBoss: true,
     portrait: ART.enemyDreadLord,
     lore: 'Nécromancien souverain jadis chassé dans la caldeira, Malvorn a épousé le feu mort pour devenir une liche couronnée d’obsidienne. Il rêve d’éteindre l’âme des dragons pour toujours.',
-    unlockHint: 'Boss final du Chapitre 3.',
+    unlockHint: 'Boss final du Chapitre 3 et rival du Chapitre 6.',
     specialty: {
       name: 'Souveraineté des Cendres Mortes',
       description: '+3 Attaque, +2 Défense et +25 % dégâts de feu pour son ost maudit.',
@@ -290,6 +290,136 @@ export const HERO_DEFINITIONS: Record<string, HeroDefinition> = {
       { unitId: 'dread_knight', count: 6 },
       { unitId: 'bone_wyvern', count: 7 },
       { unitId: 'obsidian_golem', count: 8 },
+    ],
+  },
+
+  // --- V2 Playable Faction Starter Heroes ---
+  varek_hero: {
+    id: 'varek_hero',
+    name: 'Varek, Gardien d’Obsidienne',
+    title: 'Souverain des Cryptes de Basalte',
+    factionId: 'obsidian_legion',
+    isLegendary: false,
+    isEnemyBoss: false,
+    portrait: ART.heroVarek,
+    lore: 'Avant que la caldeira ne corrompe son serment, Varek érigeait les murailles noires pour protéger Drakonia. Maître implacable des légions d’os et de pierre, il mène désormais le Serment d’Obsidienne contre la marée infernale.',
+    unlockHint: 'Héros de départ de la Légion d’Obsidienne (Chapitre 4).',
+    specialty: {
+      name: 'Égide de Basalte',
+      description: '+2 Défense à toutes les unités et +150 Or par jour.',
+      bonuses: {
+        allUnitDefense: 2,
+        dailyGold: 150,
+      },
+    },
+    baseStats: {
+      attack: 2,
+      defense: 4,
+      spellPower: 2,
+      knowledge: 2,
+    },
+    startingSpells: ['scale_armor'],
+    startingArmy: [
+      { unitId: 'ash_skeleton', count: 32 },
+      { unitId: 'crypt_arbalest', count: 14 },
+      { unitId: 'basalt_sentinel', count: 5 },
+    ],
+  },
+
+  grishnak_hero: {
+    id: 'grishnak_hero',
+    name: 'Grishnak, Chef de Guerre',
+    title: 'Maître de Meute du Ravin Rouge',
+    factionId: 'goblinoid',
+    isLegendary: false,
+    isEnemyBoss: false,
+    portrait: ART.heroGrishnak,
+    lore: 'Fédérateur brutal des tribus éparses du Ravin Rouge, Grishnak a uni gobelins, frondeurs et porteguerres orques autour d’un serment simple : ne laisser ni cendre ni pierre aux seigneurs qui les ont chassés sous terre.',
+    unlockHint: 'Héros de départ des Hordes Gobelinoïdes (Chapitre 5).',
+    specialty: {
+      name: 'Marée du Ravin',
+      description: '+2 Attaque à toutes les unités et +200 points de mouvement quotidiens.',
+      bonuses: {
+        allUnitAttack: 2,
+        movementBonus: 200,
+      },
+    },
+    baseStats: {
+      attack: 4,
+      defense: 2,
+      spellPower: 1,
+      knowledge: 3,
+    },
+    startingSpells: ['haste'],
+    startingArmy: [
+      { unitId: 'goblin_raider', count: 36 },
+      { unitId: 'goblin_slinger', count: 16 },
+      { unitId: 'warg_rider', count: 6 },
+    ],
+  },
+
+  azrath_hero: {
+    id: 'azrath_hero',
+    name: 'Azrath, Seigneur du Gouffre',
+    title: 'Héraut de la Cathédrale Abyssale',
+    factionId: 'infernal',
+    isLegendary: false,
+    isEnemyBoss: false,
+    portrait: ART.heroAzrath,
+    lore: 'Négociant des flammes profondes et général des cohortes sulfureuses, Azrath commande les diablotins, cerbères et chevaliers d’effroi suspendus au-dessus du magma. Il revendique Drakonia comme légitime tribut de l’Abîme.',
+    unlockHint: 'Héros de départ de la Légion Infernale (Chapitre 6).',
+    specialty: {
+      name: 'Courroux des Profondeurs',
+      description: '+35 % aux dégâts de feu et +2 Puissance magique.',
+      bonuses: {
+        fireDamagePct: 35,
+        spellPower: 2,
+      },
+    },
+    baseStats: {
+      attack: 3,
+      defense: 2,
+      spellPower: 3,
+      knowledge: 2,
+    },
+    startingSpells: ['fire_bolt'],
+    startingArmy: [
+      { unitId: 'cinder_imp', count: 30 },
+      { unitId: 'hellhound', count: 14 },
+      { unitId: 'brimstone_succubus', count: 8 },
+    ],
+  },
+
+  azrath_rival: {
+    id: 'azrath_rival',
+    name: 'Azrath le Cendré',
+    title: 'Seigneur du Bastion de Soufre',
+    factionId: 'infernal',
+    isLegendary: false,
+    isEnemyBoss: true,
+    portrait: ART.heroAzrath,
+    lore: 'Commandant impitoyable de l’avant-garde infernale dans les terres de basalte, Azrath brûle chaque nécropole qui refuse de prêter allégeance aux seigneurs du gouffre.',
+    unlockHint: 'Seigneur rival du Chapitre 4.',
+    specialty: {
+      name: 'Fléau de Soufre',
+      description: '+25 % aux dégâts de feu et +2 Attaque à toute son armée infernale.',
+      bonuses: {
+        fireDamagePct: 25,
+        allUnitAttack: 2,
+      },
+    },
+    baseStats: {
+      attack: 5,
+      defense: 4,
+      spellPower: 4,
+      knowledge: 3,
+    },
+    startingSpells: ['fire_bolt', 'cinder_breath'],
+    startingArmy: [
+      { unitId: 'hellhound', count: 18 },
+      { unitId: 'brimstone_succubus', count: 10 },
+      { unitId: 'dread_knight', count: 4 },
+      { unitId: 'pit_fiend', count: 3 },
     ],
   },
 };

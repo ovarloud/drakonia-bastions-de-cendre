@@ -28,6 +28,7 @@ import {
   getArtifact,
   getHeroDef,
   HERO_DEFINITIONS,
+  PLAYABLE_FACTIONS,
   RARITY_LABELS,
   SLOT_LABELS,
   TALENTS,
@@ -36,7 +37,7 @@ import {
 import { useGameStore } from '../store/gameStore';
 import { soundEngine } from '../audio/soundEngine';
 import { EmberBackground } from './vfx/EmberBackground';
-import type { Rarity } from '../types/game';
+import type { FactionId, Rarity } from '../types/game';
 
 const RARITY_RANK: Record<Rarity, number> = {
   legendary: 4,
@@ -550,16 +551,46 @@ export const QuestJournalModal: React.FC = () => {
   );
 };
 
+const CODEX_FACTION_FILTERS: { id: 'all' | FactionId; label: string }[] = [
+  { id: 'all', label: 'Toutes' },
+  { id: 'draconic', label: 'Draconique' },
+  { id: 'obsidian_legion', label: 'Obsidienne' },
+  { id: 'goblinoid', label: 'Gobelinoïdes' },
+  { id: 'infernal', label: 'Infernale' },
+];
+
 export const CodexModal: React.FC = () => {
   const campaign = useGameStore((s) => s.campaign);
   const setCodexOpen = useGameStore((s) => s.setCodexOpen);
   const [tab, setTab] = useState<'creatures' | 'heroes' | 'artifacts'>('creatures');
+  const [factionFilter, setFactionFilter] = useState<'all' | FactionId>('all');
 
   const orderedUnits = useMemo(() => {
-    const draconic = DRACONIC_UNIT_ORDER.map((id) => UNITS[id]).filter(Boolean);
-    const others = Object.values(UNITS).filter((u) => !DRACONIC_UNIT_ORDER.includes(u.id));
-    return [...draconic, ...others];
+    const seen = new Set<string>();
+    const list: (typeof UNITS)[string][] = [];
+
+    const pushUnit = (id: string) => {
+      if (seen.has(id)) return;
+      const u = UNITS[id];
+      if (!u) return;
+      seen.add(id);
+      list.push(u);
+    };
+
+    for (const id of DRACONIC_UNIT_ORDER) pushUnit(id);
+    for (const f of PLAYABLE_FACTIONS) {
+      for (const id of f.unitIds) pushUnit(id);
+    }
+    const extras = Object.values(UNITS)
+      .filter((u) => !seen.has(u.id))
+      .sort((a, b) => a.tier - b.tier);
+    return [...list, ...extras];
   }, []);
+
+  const filteredUnits = useMemo(() => {
+    if (factionFilter === 'all') return orderedUnits;
+    return orderedUnits.filter((u) => u.factionId === factionFilter);
+  }, [orderedUnits, factionFilter]);
 
   const heroes = useMemo(() => Object.values(HERO_DEFINITIONS), []);
   const sortedArtifacts = useMemo(
@@ -599,7 +630,7 @@ export const CodexModal: React.FC = () => {
           </button>
         </header>
 
-        <nav className="flex border-b border-gold-500/20 bg-obsidian-950/80 px-2 sm:px-4 shrink-0">
+        <nav className="flex border-b border-gold-500/20 bg-obsidian-950/80 px-2 sm:px-4 shrink-0 overflow-x-auto no-scrollbar">
           {[
             { id: 'creatures' as const, label: 'Créatures' },
             { id: 'heroes' as const, label: 'Héros & Légendes' },
@@ -612,7 +643,7 @@ export const CodexModal: React.FC = () => {
                 soundEngine.playSfx('click');
                 setTab(t.id);
               }}
-              className={`flex-1 sm:flex-initial px-3 sm:px-5 py-3 min-h-[44px] font-display text-xs uppercase tracking-wider border-b-2 transition ${
+              className={`flex-1 sm:flex-initial px-3 sm:px-5 py-3 min-h-[44px] font-display text-xs uppercase tracking-wider border-b-2 transition whitespace-nowrap ${
                 tab === t.id
                   ? 'border-gold-400 text-gold-300 bg-gold-500/5'
                   : 'border-transparent text-parchment-400 hover:text-parchment-200'
@@ -625,46 +656,83 @@ export const CodexModal: React.FC = () => {
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 pb-safe">
           {tab === 'creatures' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {orderedUnits.map((unit) => {
-                const faction = FACTIONS[unit.factionId];
-                return (
-                  <article key={unit.id} className="panel-obsidian rounded-xl p-3.5 flex gap-3">
-                    <img
-                      src={unit.portrait}
-                      alt={unit.name}
-                      className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl object-cover border border-gold-500/45 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-display text-sm sm:text-base text-gold-300 truncate">
-                          {unit.name}
-                        </h3>
-                        <span className="text-[10px] rounded-full border border-gold-500/35 bg-obsidian-950 px-2 py-0.5 text-parchment-300 shrink-0">
-                          Rang {unit.tier}
-                        </span>
+            <div className="space-y-4">
+              {/* Faction Filter Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                {CODEX_FACTION_FILTERS.map((f) => {
+                  const active = factionFilter === f.id;
+                  const count =
+                    f.id === 'all'
+                      ? orderedUnits.length
+                      : orderedUnits.filter((u) => u.factionId === f.id).length;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playSfx('click');
+                        setFactionFilter(f.id);
+                      }}
+                      className={`rounded-full border px-3 py-1.5 text-[11px] font-display uppercase tracking-wide whitespace-nowrap shrink-0 transition ${
+                        active
+                          ? 'border-gold-300 bg-amber-950/90 text-gold-200 shadow-gold'
+                          : 'border-gold-500/25 bg-obsidian-950/75 text-parchment-300 hover:border-gold-400/60 hover:text-gold-200'
+                      }`}
+                    >
+                      {f.label}{' '}
+                      <span className="text-[10px] opacity-80 tabular-nums">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {filteredUnits.map((unit) => {
+                  const faction = FACTIONS[unit.factionId];
+                  return (
+                    <article key={unit.id} className="panel-obsidian rounded-xl p-3.5 flex gap-3">
+                      <img
+                        src={unit.portrait}
+                        alt={unit.name}
+                        className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl object-cover border border-gold-500/45 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-display text-sm sm:text-base text-gold-300 truncate">
+                            {unit.name}
+                          </h3>
+                          <span className="text-[10px] rounded-full border border-gold-500/35 bg-obsidian-950 px-2 py-0.5 text-parchment-300 shrink-0">
+                            Rang {unit.tier}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-parchment-400 inline-flex items-center gap-1">
+                          {faction?.crestIcon && (
+                            <GameIcon name={faction.crestIcon} className="h-3 w-3 text-gold-400 shrink-0" />
+                          )}
+                          <span>{faction?.name ?? unit.factionId}</span>
+                        </p>
+                        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10px] text-parchment-200">
+                          <span>PV {unit.hp}</span>
+                          <span>Atq {unit.attack}</span>
+                          <span>Déf {unit.defense}</span>
+                          <span>Dég {unit.damageMin}-{unit.damageMax}</span>
+                          <span>Vit {unit.speed}</span>
+                          {unit.range > 1 && <span className="text-amber-300">Tir ({unit.range})</span>}
+                          {unit.flying && <span className="text-sky-300">Vol</span>}
+                        </div>
+                        <p className="text-[11px] text-parchment-300/90 leading-snug">{unit.lore}</p>
                       </div>
-                      <p className="text-[11px] text-parchment-400">{faction?.name ?? unit.factionId}</p>
-                      <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10px] text-parchment-200">
-                        <span>PV {unit.hp}</span>
-                        <span>Atq {unit.attack}</span>
-                        <span>Déf {unit.defense}</span>
-                        <span>Dég {unit.damageMin}-{unit.damageMax}</span>
-                        <span>Vit {unit.speed}</span>
-                        {unit.range > 1 && <span className="text-amber-300">Tir ({unit.range})</span>}
-                        {unit.flying && <span className="text-sky-300">Vol</span>}
-                      </div>
-                      <p className="text-[11px] text-parchment-300/90 leading-snug">{unit.lore}</p>
-                    </div>
-                  </article>
-                );
-              })}
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           )}
 
           {tab === 'heroes' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {heroes.map((hero) => {
+                const faction = FACTIONS[hero.factionId];
                 const isLockedLegendary =
                   hero.isLegendary &&
                   !hero.isEnemyBoss &&
@@ -706,7 +774,12 @@ export const CodexModal: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-parchment-300">{hero.title}</p>
+                      <p className="text-[11px] text-parchment-300">
+                        {hero.title}
+                        {faction ? (
+                          <span className="text-gold-400/90"> · {faction.name}</span>
+                        ) : null}
+                      </p>
                       <p className="text-[11px] text-emerald-300/90 leading-snug">
                         <strong>{hero.specialty.name} :</strong> {hero.specialty.description}
                       </p>

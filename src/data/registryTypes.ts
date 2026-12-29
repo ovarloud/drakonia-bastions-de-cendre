@@ -24,5 +24,10 @@
  * - SLOT_LABELS: Record<ArtifactSlot, string>
  * - RESOURCE_LABELS: Record<ResourceKey, string>
  * - TERRAIN_LABELS: Record<TerrainType, string>
+ * - PLAYABLE_FACTIONS: FactionDefinition[]
+ * - getFaction(id: FactionId): FactionDefinition
+ * - getFactionUnitOrder(factionId: FactionId): string[]
+ * - getFactionBuildingMeta(factionId: FactionId, buildingId: BuildingId): BuildingDefinition
+ * - getFactionUnitForDwelling(factionId: FactionId, buildingId: BuildingId): string | undefined
  */
 export {};

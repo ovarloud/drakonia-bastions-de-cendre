@@ -20,6 +20,10 @@ export const FACTIONS: Record<FactionId, FactionDefinition> = {
     bannerColor: '#8b1e1e',
     accentColor: '#f59e0b',
     crestIcon: 'flame',
+    citadelArt: ART.citadelPanorama,
+    themeKey: 'draconic',
+    startingHeroId: 'aldric',
+    citadelSubtitle: 'Forteresse volcanique des Wyrms anciens',
     unitIds: [
       'kobold_lancer',
       'ember_archer',
@@ -29,41 +33,338 @@ export const FACTIONS: Record<FactionId, FactionDefinition> = {
       'ancient_crimson_dragon',
     ],
   },
-  goblinoid: {
-    id: 'goblinoid',
-    name: 'Hordes Gobelinoïdes',
-    subtitle: 'Charognards des Vallées Brûlées',
-    description:
-      'Bandes désordonnées mais voraces de gobelins et de brutes orques qui pillent les avant-postes frontaliers à la lueur des brasiers.',
-    playable: false,
-    bannerColor: '#3f5a29',
-    accentColor: '#a3b85b',
-    crestIcon: 'skull',
-    unitIds: ['goblin_raider', 'orc_bruiser'],
-  },
   obsidian_legion: {
     id: 'obsidian_legion',
     name: 'Légion d’Obsidienne',
     subtitle: 'Les Gardiens de Basalte et d’Os',
     description:
-      'Une armée impitoyable de chevaliers maudits, de golems runiques et de wyvernes nécrotiques forgée sous l’autorité du seigneur Varek.',
-    playable: false,
+      'Une armée impitoyable de squelettes cendrés, de golems runiques et de wyvernes nécrotiques forgée dans la pierre noire sous l’autorité de Varek.',
+    playable: true,
     bannerColor: '#2d2638',
     accentColor: '#9d7cd8',
     crestIcon: 'shield',
-    unitIds: ['obsidian_golem', 'bone_wyvern', 'dread_knight'],
+    citadelArt: ART.citadelObsidian,
+    themeKey: 'obsidian',
+    startingHeroId: 'varek_hero',
+    citadelSubtitle: 'Cathédrale de basalte et d’ossements runiques',
+    unitIds: [
+      'ash_skeleton',
+      'crypt_arbalest',
+      'basalt_sentinel',
+      'obsidian_golem',
+      'bone_wyvern',
+      'obsidian_titan',
+    ],
+    buildingOverrides: {
+      council_hall: {
+        name: 'Chambre du Pacte Noir',
+        description:
+          'Siège du conseil funéraire de basalte. Augmente les revenus quotidiens de +500 Or.',
+      },
+      capitol: {
+        name: 'Cathédrale d’Obsidienne',
+        description:
+          'Cœur souverain des terres de pierre et d’os. Accorde un tribut massif de +1500 Or par jour.',
+      },
+      obsidian_walls: {
+        name: 'Muraille de Basalte',
+        description:
+          'Érige une enceinte de roche volcanique taillée (niveau 1) protégeant la nécropole durant les sièges.',
+      },
+      citadel: {
+        name: 'Bastion des Ossements',
+        description:
+          'Renforce les remparts au niveau 2 et ajoute une tour de tir gardant le portail funéraire.',
+      },
+      draconic_keep: {
+        name: 'Donjon Sépulcral',
+        description:
+          'Érige la défense ultime (niveau 3) couronnée de flèches runiques et de herses d’obsidienne.',
+      },
+      mage_guild_1: {
+        name: 'Scriptorium Runique I',
+        description:
+          'Enseigne les sortilèges de niveau 1 (Trait de Feu, Écaille de Basalte, Hâte Cendrée) aux héros en visite.',
+      },
+      mage_guild_2: {
+        name: 'Scriptorium Runique II',
+        description:
+          'Ouvre les arcanes de niveau 2 (Souffle de Braises, Entrave de Givre, Résurrection Mineure).',
+      },
+      mage_guild_3: {
+        name: 'Scriptorium Runique III',
+        description:
+          'Débloque les sorts suprêmes de niveau 3 (Fureur Draconique, Pluie de Météores).',
+      },
+      flame_tavern: {
+        name: 'Caveau des Murmures',
+        description:
+          'Recueille les rumeurs des nécropoles sur les reliques enfouies et les champions scellés.',
+      },
+      runic_forge: {
+        name: 'Autel des Gravures Noires',
+        description:
+          'Grave des runes durables sur l’équipement des héros (+1 Attaque, +1 Défense à la première visite).',
+      },
+      kobold_warren: {
+        name: 'Fosse aux Squelettes',
+        description:
+          'Permet de lever des Squelettes de Cendre (rang 1). Croissance hebdomadaire : +15.',
+        dwellingUnitId: 'ash_skeleton',
+      },
+      ember_archery: {
+        name: 'Crypte des Arbalètes',
+        description:
+          'Permet de recruter des Arbalétriers des Cryptes (rang 2). Croissance hebdomadaire : +8.',
+        dwellingUnitId: 'crypt_arbalest',
+      },
+      ash_roost: {
+        name: 'Flèche des Sentinelles',
+        description:
+          'Permet d’éveiller des Sentinelles de Basalte volantes (rang 3). Croissance hebdomadaire : +5.',
+        dwellingUnitId: 'basalt_sentinel',
+      },
+      draconid_barracks: {
+        name: 'Fonderie des Golems',
+        description:
+          'Permet de façonner des Golems d’Obsidienne (rang 4). Croissance hebdomadaire : +4.',
+        dwellingUnitId: 'obsidian_golem',
+      },
+      flame_sanctum: {
+        name: 'Ossuaire des Wyvernes',
+        description:
+          'Permet d’invoquer des Wyvernes d’Os volantes (rang 5). Croissance hebdomadaire : +3.',
+        dwellingUnitId: 'bone_wyvern',
+      },
+      dragon_eyrie: {
+        name: 'Sanctuaire du Titan',
+        description:
+          'Permet d’éveiller des Titans d’Obsidienne (rang 6). Croissance hebdomadaire : +1.',
+        dwellingUnitId: 'obsidian_titan',
+      },
+    },
+  },
+  goblinoid: {
+    id: 'goblinoid',
+    name: 'Hordes Gobelinoïdes',
+    subtitle: 'Charognards des Vallées Brûlées',
+    description:
+      'Clans farouches de gobelins, chevaucheurs de wargs et brutes orques unis sous la bannière sanglante du Ravin Rouge pour conquérir Drakonia.',
+    playable: true,
+    bannerColor: '#3f5a29',
+    accentColor: '#a3b85b',
+    crestIcon: 'skull',
+    citadelArt: ART.citadelGoblinoid,
+    themeKey: 'goblinoid',
+    startingHeroId: 'grishnak_hero',
+    citadelSubtitle: 'Bastion de guerre du Ravin Rouge',
+    unitIds: [
+      'goblin_raider',
+      'goblin_slinger',
+      'warg_rider',
+      'orc_warbringer',
+      'blood_shaman',
+      'volcanic_behemoth',
+    ],
+    buildingOverrides: {
+      council_hall: {
+        name: 'Tente des Chefs de Guerre',
+        description:
+          'Rassemble le butin des clans du Ravin Rouge. Augmente les revenus quotidiens de +500 Or.',
+      },
+      capitol: {
+        name: 'Grand Hall de la Horde',
+        description:
+          'Cœur de l’empire tribal des canyons. Accorde un tribut massif de +1500 Or par jour.',
+      },
+      obsidian_walls: {
+        name: 'Palissade de Ferraille',
+        description:
+          'Érige des pieux ferrés et remparts de pierre brute (niveau 1) défendant le campement.',
+      },
+      citadel: {
+        name: 'Bastion du Ravin',
+        description:
+          'Renforce les murailles au niveau 2 et dresse une tour de guet couvrant l’entrée du canyon.',
+      },
+      draconic_keep: {
+        name: 'Forteresse du Croc Rouge',
+        description:
+          'Érige la défense ultime (niveau 3) hérissée de balistes de siège et de portes blindées.',
+      },
+      mage_guild_1: {
+        name: 'Cercle des Totems I',
+        description:
+          'Enseigne les sortilèges de niveau 1 (Trait de Feu, Écaille de Basalte, Hâte Cendrée) aux héros en visite.',
+      },
+      mage_guild_2: {
+        name: 'Cercle des Totems II',
+        description:
+          'Ouvre les arcanes de niveau 2 (Souffle de Braises, Entrave de Givre, Résurrection Mineure).',
+      },
+      mage_guild_3: {
+        name: 'Cercle des Totems III',
+        description:
+          'Débloque les sorts suprêmes de niveau 3 (Fureur Draconique, Pluie de Météores).',
+      },
+      flame_tavern: {
+        name: 'Fosse aux Récits',
+        description:
+          'Rassemble les éclaireurs et charognards échangeant des rumeurs de pillage et de héros captifs.',
+      },
+      runic_forge: {
+        name: 'Forge des Brutes',
+        description:
+          'Trempe les lames et boucliers des héros de passage (+1 Attaque, +1 Défense à la première visite).',
+      },
+      kobold_warren: {
+        name: 'Cahutes des Pilleurs',
+        description:
+          'Permet de recruter des Pilleurs Gobelins (rang 1). Croissance hebdomadaire : +15.',
+        dwellingUnitId: 'goblin_raider',
+      },
+      ember_archery: {
+        name: 'Fosse des Frondeurs',
+        description:
+          'Permet de recruter des Frondeurs Gobelins (rang 2). Croissance hebdomadaire : +9.',
+        dwellingUnitId: 'goblin_slinger',
+      },
+      ash_roost: {
+        name: 'Chenil des Wargs',
+        description:
+          'Permet de recruter des Chevaucheurs de Warg (rang 3). Croissance hebdomadaire : +6.',
+        dwellingUnitId: 'warg_rider',
+      },
+      draconid_barracks: {
+        name: 'Arène des Porteguerres',
+        description:
+          'Permet de recruter des Porteguerres Orques (rang 4). Croissance hebdomadaire : +4.',
+        dwellingUnitId: 'orc_warbringer',
+      },
+      flame_sanctum: {
+        name: 'Sanctuaire du Sang',
+        description:
+          'Permet de recruter des Chamans de Sang (rang 5). Croissance hebdomadaire : +3.',
+        dwellingUnitId: 'blood_shaman',
+      },
+      dragon_eyrie: {
+        name: 'Antre du Béhémoth',
+        description:
+          'Permet de recruter des Béhémoths Volcaniques (rang 6). Croissance hebdomadaire : +1.',
+        dwellingUnitId: 'volcanic_behemoth',
+      },
+    },
   },
   infernal: {
     id: 'infernal',
-    name: 'Cour des Cendres Mortes',
-    subtitle: 'Les Légions de Malvorn',
+    name: 'Légion Infernale',
+    subtitle: 'Les Seigneurs de l’Abîme',
     description:
-      'Ost profané né des coulées de lave et de la nécromancie volcanique, obéissant à la volonté glacée de la liche-seigneur Malvorn.',
-    playable: false,
+      'Ost démoniaque né des failles de magma, obéissant à la volonté impitoyable des seigneurs du gouffre et de leurs chevaliers maudits.',
+    playable: true,
     bannerColor: '#4c0519',
     accentColor: '#fb7185',
     crestIcon: 'crown',
-    unitIds: ['malvorn_avatar', 'dread_knight', 'bone_wyvern'],
+    citadelArt: ART.citadelInfernal,
+    themeKey: 'infernal',
+    startingHeroId: 'azrath_hero',
+    citadelSubtitle: 'Cathédrale abyssale suspendue au-dessus du magma',
+    unitIds: [
+      'cinder_imp',
+      'hellhound',
+      'brimstone_succubus',
+      'dread_knight',
+      'pit_fiend',
+      'archdevil',
+    ],
+    buildingOverrides: {
+      council_hall: {
+        name: 'Chambre du Pacte de Soufre',
+        description:
+          'Perçoit la dîme des terres brûlées. Augmente les revenus quotidiens de +500 Or.',
+      },
+      capitol: {
+        name: 'Trône de la Faille',
+        description:
+          'Cœur incandescent de la domination abyssale. Accorde un tribut massif de +1500 Or par jour.',
+      },
+      obsidian_walls: {
+        name: 'Remparts de Magma',
+        description:
+          'Érige une muraille veinée de lave figée (niveau 1) défendant la cathédrale abyssale.',
+      },
+      citadel: {
+        name: 'Citadelle de Soufre',
+        description:
+          'Renforce les défenses au niveau 2 et dresse une flèche de feu couvrant la porte infernale.',
+      },
+      draconic_keep: {
+        name: 'Donjon des Abîmes',
+        description:
+          'Érige la défense ultime (niveau 3) gardée par des tours de flamme noire et des herses de fer.',
+      },
+      mage_guild_1: {
+        name: 'Sanctum du Soufre I',
+        description:
+          'Enseigne les sortilèges de niveau 1 (Trait de Feu, Écaille de Basalte, Hâte Cendrée) aux héros en visite.',
+      },
+      mage_guild_2: {
+        name: 'Sanctum du Soufre II',
+        description:
+          'Ouvre les arcanes de niveau 2 (Souffle de Braises, Entrave de Givre, Résurrection Mineure).',
+      },
+      mage_guild_3: {
+        name: 'Sanctum du Soufre III',
+        description:
+          'Débloque les sorts suprêmes de niveau 3 (Fureur Draconique, Pluie de Météores).',
+      },
+      flame_tavern: {
+        name: 'Salle des Pactes',
+        description:
+          'Relaye les rumeurs démoniaques sur les reliques du volcan et les héros emprisonnés.',
+      },
+      runic_forge: {
+        name: 'Creuset Abyssal',
+        description:
+          'Infuse le feu du gouffre dans l’armement des héros (+1 Attaque, +1 Défense à la première visite).',
+      },
+      kobold_warren: {
+        name: 'Fosse des Diablotins',
+        description:
+          'Permet d’invoquer des Diablotins de Cendre volants (rang 1). Croissance hebdomadaire : +14.',
+        dwellingUnitId: 'cinder_imp',
+      },
+      ember_archery: {
+        name: 'Chenil de Lave',
+        description:
+          'Permet de dresser des Cerbères des Braises (rang 2). Croissance hebdomadaire : +8.',
+        dwellingUnitId: 'hellhound',
+      },
+      ash_roost: {
+        name: 'Pavillon de Soufre',
+        description:
+          'Permet d’appeler des Succubes de Soufre à distance (rang 3). Croissance hebdomadaire : +5.',
+        dwellingUnitId: 'brimstone_succubus',
+      },
+      draconid_barracks: {
+        name: 'Citadelle d’Effroi',
+        description:
+          'Permet de recruter des Chevaliers d’Effroi (rang 4). Croissance hebdomadaire : +2.',
+        dwellingUnitId: 'dread_knight',
+      },
+      flame_sanctum: {
+        name: 'Gouffre des Démons',
+        description:
+          'Permet d’arracher des Démons des Fosses aux profondeurs (rang 5). Croissance hebdomadaire : +3.',
+        dwellingUnitId: 'pit_fiend',
+      },
+      dragon_eyrie: {
+        name: 'Portail des Archidiables',
+        description:
+          'Permet d’invoquer des Archidiables Abyssaux (rang 6). Croissance hebdomadaire : +1.',
+        dwellingUnitId: 'archdevil',
+      },
+    },
   },
   neutral: {
     id: 'neutral',
@@ -75,6 +376,10 @@ export const FACTIONS: Record<FactionId, FactionDefinition> = {
     bannerColor: '#44403c',
     accentColor: '#d6d3d1',
     crestIcon: 'compass',
+    citadelArt: ART.citadelPanorama,
+    themeKey: 'neutral',
+    startingHeroId: 'aldric',
+    citadelSubtitle: 'Avant-poste des Terres de Cendre',
     unitIds: [
       'goblin_raider',
       'orc_bruiser',
@@ -329,7 +634,7 @@ export const UNITS: Record<string, UnitDefinition> = {
     id: 'bone_wyvern',
     name: 'Wyverne d’Os',
     factionId: 'obsidian_legion',
-    tier: 4,
+    tier: 5,
     cost: { gold: 540 },
     growth: 3,
     hp: 76,
@@ -354,8 +659,8 @@ export const UNITS: Record<string, UnitDefinition> = {
   dread_knight: {
     id: 'dread_knight',
     name: 'Chevalier d’Effroi',
-    factionId: 'obsidian_legion',
-    tier: 5,
+    factionId: 'infernal',
+    tier: 4,
     cost: { gold: 850, ore: 1 },
     growth: 2,
     hp: 115,
@@ -374,7 +679,7 @@ export const UNITS: Record<string, UnitDefinition> = {
       armor_pierce:
         'Perce-armure : traverse les plaques enchantées avec sa lame d’acier noir.',
     },
-    lore: 'Anciens paladins déchus liés au serment de Varek, ils marchent dans le silence des cendres en traînant leurs espadons runiques.',
+    lore: 'Anciens paladins déchus liés au serment des abîmes, ils marchent dans le silence des cendres en traînant leurs espadons runiques.',
     portrait: ART.enemyDreadLord,
   },
   malvorn_avatar: {
@@ -405,6 +710,382 @@ export const UNITS: Record<string, UnitDefinition> = {
     lore: 'Incarnation colossale de la volonté de Malvorn, cette entité ailée couronnée de braises froides veille sur le Trône des Cendres Mortes.',
     portrait: ART.enemyDreadLord,
     isBossUnit: true,
+  },
+
+  // --- V2 Obsidian Legion Units ---
+  ash_skeleton: {
+    id: 'ash_skeleton',
+    name: 'Squelette de Cendre',
+    factionId: 'obsidian_legion',
+    tier: 1,
+    cost: { gold: 40 },
+    growth: 15,
+    hp: 9,
+    attack: 4,
+    defense: 5,
+    damageMin: 1,
+    damageMax: 3,
+    speed: 5,
+    range: 0,
+    ammo: 0,
+    flying: false,
+    abilities: ['pack_tactics'],
+    abilityDescriptions: {
+      pack_tactics:
+        'Tactique de meute : inflige +20 % de dégâts lorsqu’un allié est adjacent à la cible.',
+    },
+    lore: 'Fantassins relevés des champs de bataille refroidis, leurs ossements noircis tiennent la ligne sans jamais connaître la panique ni la fatigue.',
+    portrait: ART.unitAshSkeleton,
+  },
+  crypt_arbalest: {
+    id: 'crypt_arbalest',
+    name: 'Arbalétrier des Cryptes',
+    factionId: 'obsidian_legion',
+    tier: 2,
+    cost: { gold: 135 },
+    growth: 8,
+    hp: 16,
+    attack: 7,
+    defense: 6,
+    damageMin: 4,
+    damageMax: 8,
+    speed: 5,
+    range: 11,
+    ammo: 12,
+    flying: false,
+    abilities: ['ranged', 'armor_pierce'],
+    abilityDescriptions: {
+      ranged: 'Tir à distance : peut attaquer jusqu’à 11 hexagones (12 carreaux).',
+      armor_pierce:
+        'Perce-armure : ses carreaux d’acier noir ignorent 25 % de la défense adverse.',
+    },
+    lore: 'Tireurs silencieux veillant du haut des galeries souterraines, ils bandent leurs lourdes arbalètes à treuil pour transpercer cuirasses et écailles.',
+    portrait: ART.unitCryptArbalest,
+  },
+  basalt_sentinel: {
+    id: 'basalt_sentinel',
+    name: 'Sentinelle de Basalte',
+    factionId: 'obsidian_legion',
+    tier: 3,
+    cost: { gold: 255 },
+    growth: 5,
+    hp: 42,
+    attack: 9,
+    defense: 11,
+    damageMin: 6,
+    damageMax: 10,
+    speed: 6,
+    range: 0,
+    ammo: 0,
+    flying: true,
+    abilities: ['stone_skin', 'heavy_retaliation'],
+    abilityDescriptions: {
+      stone_skin:
+        'Peau de pierre : réduit les dégâts physiques subis grâce à son corps de roche volcanique.',
+      heavy_retaliation:
+        'Riposte lourde : ses contre-attaques broient l’élan des assaillants téméraires.',
+    },
+    lore: 'Gargouilles ailées détachées des flèches de la cathédrale d’obsidienne, elles fondent sur les flancs ennemis comme un orage de pierre noire.',
+    portrait: ART.unitBasaltSentinel,
+  },
+  obsidian_titan: {
+    id: 'obsidian_titan',
+    name: 'Titan d’Obsidienne',
+    factionId: 'obsidian_legion',
+    tier: 6,
+    cost: { gold: 2300, ore: 2, crystals: 1 },
+    growth: 1,
+    hp: 290,
+    attack: 21,
+    defense: 24,
+    damageMin: 36,
+    damageMax: 52,
+    speed: 6,
+    range: 0,
+    ammo: 0,
+    flying: false,
+    abilities: ['stone_skin', 'boss_cleave', 'armor_pierce'],
+    abilityDescriptions: {
+      stone_skin:
+        'Peau de pierre : son corps de basalte runique atténue lourdement les coups reçus.',
+      boss_cleave:
+        'Fauche sismique : ses frappes balaient la cible ainsi que les unités adjacentes.',
+      armor_pierce:
+        'Perce-armure : son maillet gravé de runes brise les remparts et ignore 25 % de défense.',
+    },
+    lore: 'Chef-d’œuvre interdit des nécromants-sculpteurs, le Titan d’Obsidienne marche lentement vers l’ennemi en faisant trembler la cendre sous chacun de ses pas.',
+    portrait: ART.unitObsidianTitan,
+  },
+
+  // --- V2 Goblinoid Clans Units ---
+  goblin_slinger: {
+    id: 'goblin_slinger',
+    name: 'Frondeur Gobelin',
+    factionId: 'goblinoid',
+    tier: 2,
+    cost: { gold: 115 },
+    growth: 9,
+    hp: 15,
+    attack: 6,
+    defense: 4,
+    damageMin: 3,
+    damageMax: 7,
+    speed: 6,
+    range: 10,
+    ammo: 14,
+    flying: false,
+    abilities: ['ranged', 'incendiary_arrows'],
+    abilityDescriptions: {
+      ranged: 'Tir à distance : peut harceler jusqu’à 10 hexagones (14 projectiles).',
+      incendiary_arrows:
+        'Pierres brûlantes : projette des escarbilles soufrées infligeant des dégâts de feu bonus.',
+    },
+    lore: 'Juchés sur les corniches du Ravin Rouge, ces frondeurs caquettent en faisant tournoyer des boules de poix enflammée au-dessus des lignes adverses.',
+    portrait: ART.unitGoblinSlinger,
+  },
+  warg_rider: {
+    id: 'warg_rider',
+    name: 'Chevaucheur de Warg',
+    factionId: 'goblinoid',
+    tier: 3,
+    cost: { gold: 235 },
+    growth: 6,
+    hp: 34,
+    attack: 11,
+    defense: 7,
+    damageMin: 7,
+    damageMax: 12,
+    speed: 8,
+    range: 0,
+    ammo: 0,
+    flying: false,
+    abilities: ['pack_tactics'],
+    abilityDescriptions: {
+      pack_tactics:
+        'Tactique de meute : inflige +20 % de dégâts lorsqu’un allié encercle la même cible.',
+    },
+    lore: 'Juchés sur des loups géants à la crinière roussie par la braise, ces éclaireurs fondent à toute allure sur les tireurs isolés.',
+    portrait: ART.unitWargRider,
+  },
+  orc_warbringer: {
+    id: 'orc_warbringer',
+    name: 'Porteguerre Orque',
+    factionId: 'goblinoid',
+    tier: 4,
+    cost: { gold: 460 },
+    growth: 4,
+    hp: 78,
+    attack: 15,
+    defense: 12,
+    damageMin: 13,
+    damageMax: 20,
+    speed: 6,
+    range: 0,
+    ammo: 0,
+    flying: false,
+    abilities: ['heavy_retaliation', 'siege_breaker'],
+    abilityDescriptions: {
+      heavy_retaliation:
+        'Riposte lourde : rend coup pour coup avec une fureur implacable.',
+      siege_breaker:
+        'Brise-siège : sa masse dentelée inflige des dégâts accrus aux portes et remparts.',
+    },
+    lore: 'Vétérans couverts de peintures d’ocre et de ferraille rivetée, les Porteguerres ouvrent la brèche dans les phalanges les plus solides.',
+    portrait: ART.unitOrcWarbringer,
+  },
+  blood_shaman: {
+    id: 'blood_shaman',
+    name: 'Chaman de Sang',
+    factionId: 'goblinoid',
+    tier: 5,
+    cost: { gold: 660, crystals: 1 },
+    growth: 3,
+    hp: 60,
+    attack: 13,
+    defense: 10,
+    damageMin: 13,
+    damageMax: 21,
+    speed: 6,
+    range: 11,
+    ammo: 10,
+    flying: false,
+    abilities: ['ranged', 'battle_heal', 'fireball_cast'],
+    abilityDescriptions: {
+      ranged: 'Maléfice ardent : lance des éclairs de braise jusqu’à 11 hexagones (10 charges).',
+      battle_heal:
+        'Soin tribal : panse les blessures d’un allié grâce aux totems du Ravin Rouge.',
+      fireball_cast:
+        'Boule de Feu : invoque une éruption brûlant la cible et ses hexagones voisins.',
+    },
+    lore: 'Orateurs frénétiques drapés d’ossements et de braises, les Chamans de Sang canalisent la colère tellurique du canyon pour soutenir la horde.',
+    portrait: ART.unitBloodShaman,
+  },
+  volcanic_behemoth: {
+    id: 'volcanic_behemoth',
+    name: 'Béhémoth Volcanique',
+    factionId: 'goblinoid',
+    tier: 6,
+    cost: { gold: 2150, ore: 2, crystals: 1 },
+    growth: 1,
+    hp: 310,
+    attack: 23,
+    defense: 19,
+    damageMin: 40,
+    damageMax: 58,
+    speed: 7,
+    range: 0,
+    ammo: 0,
+    flying: false,
+    abilities: ['armor_pierce', 'siege_breaker', 'fire_immune'],
+    abilityDescriptions: {
+      armor_pierce:
+        'Perce-armure : ses griffes d’obsidienne traversent 25 % des armures ennemies.',
+      siege_breaker:
+        'Brise-siège : éventre les murailles et les portes fortifiées à grands coups de poing.',
+      fire_immune:
+        'Immunité au feu : sa carapace croûtée de lave résiste aux flammes les plus ardentes.',
+    },
+    lore: 'Bête titanesque vénérée des clans orques, le Béhémoth Volcanique dort dans les crevasses brûlantes jusqu’à ce que résonnent les tambours de guerre.',
+    portrait: ART.unitVolcanicBehemoth,
+  },
+
+  // --- V2 Infernal Legion Units ---
+  cinder_imp: {
+    id: 'cinder_imp',
+    name: 'Diablotin de Cendre',
+    factionId: 'infernal',
+    tier: 1,
+    cost: { gold: 50 },
+    growth: 14,
+    hp: 8,
+    attack: 5,
+    defense: 3,
+    damageMin: 2,
+    damageMax: 4,
+    speed: 6,
+    range: 0,
+    ammo: 0,
+    flying: true,
+    abilities: ['short_flight', 'fire_immune'],
+    abilityDescriptions: {
+      short_flight:
+        'Vol rasant : survole obstacles et tranchées pour harceler les rangs arrière.',
+      fire_immune:
+        'Immunité au feu : né au cœur de la braise, il ignore les brûlures et sorts ignés.',
+    },
+    lore: 'Nuée de créatures ricanantes aux ailes de suie, elles surgissent des cheminées magmatiques pour dévorer la concentration des archers adverses.',
+    portrait: ART.unitCinderImp,
+  },
+  hellhound: {
+    id: 'hellhound',
+    name: 'Cerbère des Braises',
+    factionId: 'infernal',
+    tier: 2,
+    cost: { gold: 140 },
+    growth: 8,
+    hp: 20,
+    attack: 8,
+    defense: 5,
+    damageMin: 4,
+    damageMax: 8,
+    speed: 7,
+    range: 0,
+    ammo: 0,
+    flying: false,
+    abilities: ['pack_tactics', 'fire_immune'],
+    abilityDescriptions: {
+      pack_tactics:
+        'Tactique de meute : inflige +20 % de dégâts lorsque d’autres alliés encerclent sa proie.',
+      fire_immune:
+        'Immunité au feu : ses crocs et son pelage brûlant ne craignent aucune flamme.',
+    },
+    lore: 'Molosses abyssaux bavant des flammèches sulfureuses, les Cerbères traquent leurs cibles à la vitesse de l’éclair sur la roche fondue.',
+    portrait: ART.unitHellhound,
+  },
+  brimstone_succubus: {
+    id: 'brimstone_succubus',
+    name: 'Succube de Soufre',
+    factionId: 'infernal',
+    tier: 3,
+    cost: { gold: 270 },
+    growth: 5,
+    hp: 32,
+    attack: 10,
+    defense: 7,
+    damageMin: 7,
+    damageMax: 11,
+    speed: 6,
+    range: 11,
+    ammo: 12,
+    flying: false,
+    abilities: ['ranged', 'incendiary_arrows', 'fire_immune'],
+    abilityDescriptions: {
+      ranged: 'Tir infernal : projette des dards de soufre jusqu’à 11 hexagones (12 tirs).',
+      incendiary_arrows:
+        'Traits ardents : ses projectiles embrasent la cible et percent les protections légères.',
+      fire_immune:
+        'Immunité au feu : baigne dans le magma sans subir la moindre brûlure.',
+    },
+    lore: 'Enchanteresses cruelles de la cour d’Azrath, elles tissent des lances de feu liquide qu’elles lancent avec une précision moqueuse.',
+    portrait: ART.unitBrimstoneSuccubus,
+  },
+  pit_fiend: {
+    id: 'pit_fiend',
+    name: 'Démon des Fosses',
+    factionId: 'infernal',
+    tier: 5,
+    cost: { gold: 740, crystals: 1 },
+    growth: 3,
+    hp: 95,
+    attack: 16,
+    defense: 13,
+    damageMin: 16,
+    damageMax: 25,
+    speed: 7,
+    range: 0,
+    ammo: 0,
+    flying: false,
+    abilities: ['fire_immune', 'armor_pierce', 'heavy_retaliation'],
+    abilityDescriptions: {
+      fire_immune:
+        'Immunité au feu : son épiderme incandescent repousse tous les sorts de flamme.',
+      armor_pierce:
+        'Perce-armure : son fouet ardent ignore 25 % de la défense de l’ennemi.',
+      heavy_retaliation:
+        'Riposte lourde : punit sauvagement chaque assaut rapproché.',
+    },
+    lore: 'Gardiens cornus des crevasses sans fond, les Démons des Fosses mènent les assauts abyssaux avec un fouet de feu et une lame barbelée.',
+    portrait: ART.unitPitFiend,
+  },
+  archdevil: {
+    id: 'archdevil',
+    name: 'Archidiable Abyssal',
+    factionId: 'infernal',
+    tier: 6,
+    cost: { gold: 2400, crystals: 2 },
+    growth: 1,
+    hp: 250,
+    attack: 24,
+    defense: 20,
+    damageMin: 40,
+    damageMax: 56,
+    speed: 10,
+    range: 0,
+    ammo: 0,
+    flying: true,
+    abilities: ['dragon_flight', 'flame_breath', 'fire_immune', 'undead_drain'],
+    abilityDescriptions: {
+      dragon_flight:
+        'Vol abyssal : traverse tout le champ de bataille par-dessus remparts et obstacles.',
+      flame_breath:
+        'Souffle infernal : sa faux de feu calcine sa cible et l’hexagone situé juste derrière.',
+      fire_immune:
+        'Immunité au feu : maître des enfers, aucune flamme ne peut l’entamer.',
+      undead_drain:
+        'Drain vital : dévore l’essence des victimes pour régénérer ses propres blessures.',
+    },
+    lore: 'Prince ailé des gouffres éternels, l’Archidiable Abyssal s’abat à une vitesse terrifiante et déchire la réalité à coups de faux enflammée.',
+    portrait: ART.unitArchdevil,
   },
 };
 
@@ -461,8 +1142,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
     cost: { gold: 1200, wood: 0, ore: 5, crystals: 0 },
     requires: [],
     defenseWallLevel: 1,
-    pinX: 25,
-    pinY: 64,
+    pinX: 30,
+    pinY: 60,
   },
   citadel: {
     id: 'citadel',
@@ -473,8 +1154,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
     cost: { gold: 2200, wood: 2, ore: 6, crystals: 0 },
     requires: ['obsidian_walls'],
     defenseWallLevel: 2,
-    pinX: 34,
-    pinY: 50,
+    pinX: 36,
+    pinY: 44,
   },
   draconic_keep: {
     id: 'draconic_keep',
@@ -485,8 +1166,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
     cost: { gold: 3500, wood: 4, ore: 8, crystals: 2 },
     requires: ['citadel'],
     defenseWallLevel: 3,
-    pinX: 40,
-    pinY: 28,
+    pinX: 41,
+    pinY: 26,
   },
   mage_guild_1: {
     id: 'mage_guild_1',
@@ -497,8 +1178,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
     cost: { gold: 1200, wood: 4, ore: 2, crystals: 2 },
     requires: [],
     mageGuildLevel: 1,
-    pinX: 72,
-    pinY: 46,
+    pinX: 68,
+    pinY: 50,
   },
   mage_guild_2: {
     id: 'mage_guild_2',
@@ -509,8 +1190,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
     cost: { gold: 2000, wood: 3, ore: 3, crystals: 4 },
     requires: ['mage_guild_1'],
     mageGuildLevel: 2,
-    pinX: 76,
-    pinY: 34,
+    pinX: 80,
+    pinY: 36,
   },
   mage_guild_3: {
     id: 'mage_guild_3',
@@ -522,7 +1203,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
     requires: ['mage_guild_2'],
     mageGuildLevel: 3,
     pinX: 78,
-    pinY: 20,
+    pinY: 18,
   },
   flame_tavern: {
     id: 'flame_tavern',
@@ -533,8 +1214,8 @@ export const BUILDINGS: Record<BuildingId, BuildingDefinition> = {
     cost: { gold: 600, wood: 3, ore: 1, crystals: 0 },
     requires: [],
     unlocksTavern: true,
-    pinX: 22,
-    pinY: 76,
+    pinX: 16,
+    pinY: 79,
   },
   runic_forge: {
     id: 'runic_forge',
@@ -748,3 +1429,53 @@ export const SPELLS: Record<SpellId, SpellDefinition> = {
     icon: 'zap',
   },
 };
+
+export const PLAYABLE_FACTIONS: FactionDefinition[] = [
+  FACTIONS.draconic,
+  FACTIONS.obsidian_legion,
+  FACTIONS.goblinoid,
+  FACTIONS.infernal,
+];
+
+export function getFaction(id: FactionId): FactionDefinition {
+  return FACTIONS[id] ?? FACTIONS.draconic;
+}
+
+export function getFactionUnitOrder(factionId: FactionId): string[] {
+  const faction = FACTIONS[factionId];
+  if (!faction || faction.unitIds.length === 0) {
+    return DRACONIC_UNIT_ORDER;
+  }
+  return faction.unitIds;
+}
+
+export function getFactionBuildingMeta(
+  factionId: FactionId,
+  buildingId: BuildingId,
+): BuildingDefinition {
+  const base = BUILDINGS[buildingId];
+  if (!base) {
+    throw new Error(`Bâtiment introuvable : ${buildingId}`);
+  }
+  const override = FACTIONS[factionId]?.buildingOverrides?.[buildingId];
+  if (!override) {
+    return base;
+  }
+  return {
+    ...base,
+    name: override.name,
+    description: override.description,
+    dwellingUnitId: override.dwellingUnitId ?? base.dwellingUnitId,
+  };
+}
+
+export function getFactionUnitForDwelling(
+  factionId: FactionId,
+  buildingId: BuildingId,
+): string | undefined {
+  const override = FACTIONS[factionId]?.buildingOverrides?.[buildingId];
+  if (override?.dwellingUnitId) {
+    return override.dwellingUnitId;
+  }
+  return BUILDINGS[buildingId]?.dwellingUnitId;
+}

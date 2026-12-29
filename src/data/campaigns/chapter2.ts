@@ -1,4 +1,5 @@
 import { ChapterDefinition, TerrainType } from '../../types/game';
+import { ART } from '../artManifest';
 
 function buildChapter2Terrain(): TerrainType[][] {
   const layout = [
@@ -439,4 +440,7 @@ export const CHAPTER_2: ChapterDefinition = {
     'Vaelora, Sœur des Braises, est scellée entre trois Stèles Runiques : au nord, au sud et derrière la lave à l’est.',
   bossName: 'Varek d’Obsidienne',
   victoryTownId: 'ch2_enemy_citadel',
+  playerFactionId: 'draconic',
+  campaignArc: 'draconic',
+  coverArt: ART.arenaAshPlains,
 };

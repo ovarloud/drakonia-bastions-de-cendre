@@ -18,15 +18,34 @@ import {
   BUILDINGS,
   DRACONIC_UNIT_ORDER,
   FACTIONS,
+  getFaction,
+  getFactionBuildingMeta,
+  getFactionUnitForDwelling,
+  getFactionUnitOrder,
+  PLAYABLE_FACTIONS,
   SPELLS,
   UNITS,
 } from './factions/draconic';
 import { ARTIFACT_SETS, ARTIFACTS } from './artifacts/artifacts';
 import { HERO_DEFINITIONS, TALENTS } from './heroes/heroes';
-import { CHAPTERS, getChapter } from './campaigns';
+import {
+  CHAPTER_1,
+  CHAPTER_2,
+  CHAPTER_3,
+  CHAPTER_4,
+  CHAPTER_5,
+  CHAPTER_6,
+  CHAPTERS,
+  getChapter,
+} from './campaigns';
 
 export {
   FACTIONS,
+  PLAYABLE_FACTIONS,
+  getFaction,
+  getFactionUnitOrder,
+  getFactionBuildingMeta,
+  getFactionUnitForDwelling,
   UNITS,
   BUILDINGS,
   SPELLS,
@@ -34,6 +53,12 @@ export {
   ARTIFACT_SETS,
   HERO_DEFINITIONS,
   TALENTS,
+  CHAPTER_1,
+  CHAPTER_2,
+  CHAPTER_3,
+  CHAPTER_4,
+  CHAPTER_5,
+  CHAPTER_6,
   CHAPTERS,
   getChapter,
   DRACONIC_UNIT_ORDER,

@@ -6,9 +6,13 @@ import {
   Clock,
   Coins,
   Crown,
+  Eye,
+  Feather,
   Flag,
   Flame,
+  Footprints,
   Heart,
+  RotateCcw,
   ScrollText,
   Shield,
   Skull,
@@ -20,6 +24,7 @@ import { ART } from '../data/artManifest';
 import { GameIcon } from './GameIcon';
 import {
   getArtifact,
+  getFaction,
   getHeroDef,
   getSpell,
   getUnit,
@@ -29,6 +34,7 @@ import {
 import { HEX_COLS, HEX_ROWS, hexKey } from '../engine/hexGrid';
 import {
   getActionPreview,
+  getEnemyReachableHexes,
   getReachableMoveHexes,
   getValidTargetHexes,
 } from '../engine/combatEngine';
@@ -36,7 +42,7 @@ import { computeEffectiveStats } from '../engine/heroLogic';
 import { useGameStore } from '../store/gameStore';
 import { soundEngine } from '../audio/soundEngine';
 import { BattleVfxCanvas } from './vfx/BattleVfxCanvas';
-import type { CombatActionPreview, HexCoord, SpellId } from '../types/game';
+import type { CombatActionPreview, CombatUnit, HexCoord, SpellId } from '../types/game';
 
 // Pointy-top odd-r hex geometry in SVG viewBox units
 const HEX_R = 46;
@@ -78,10 +84,30 @@ const ALL_HEXES: HexCoord[] = (() => {
   return list;
 })();
 
+const ABILITY_LABELS: Record<string, string> = {
+  pack_tactics: 'Tactique de meute',
+  ranged: 'Tir à distance',
+  incendiary_arrows: 'Flèches incendiaires',
+  short_flight: 'Vol rasant',
+  armor_pierce: 'Perce-armure',
+  heavy_retaliation: 'Riposte lourde',
+  battle_heal: 'Soin du Brasier',
+  fireball_cast: 'Boule de Feu',
+  dragon_flight: 'Vol draconique',
+  flame_breath: 'Souffle enflammé',
+  fire_immune: 'Immunité au feu',
+  undead_drain: 'Siphon d’âmes',
+  boss_cleave: 'Frappe faucheuse',
+  poison_strike: 'Frappe venimeuse',
+  stone_skin: 'Peau de basalte',
+  siege_breaker: 'Brise-siège',
+};
+
 export const CombatScreen: React.FC = () => {
   const combat = useGameStore((s) => s.combat);
   const chapter = useGameStore((s) => s.chapter);
   const settings = useGameStore((s) => s.settings);
+  const canReplayCombat = useGameStore((s) => s.canReplayCombat);
 
   const combatSwapDeployment = useGameStore((s) => s.combatSwapDeployment);
   const combatMoveDeployment = useGameStore((s) => s.combatMoveDeployment);
@@ -93,6 +119,7 @@ export const CombatScreen: React.FC = () => {
   const combatToggleAuto = useGameStore((s) => s.combatToggleAuto);
   const combatStepAuto = useGameStore((s) => s.combatStepAuto);
   const combatFlee = useGameStore((s) => s.combatFlee);
+  const combatReplayManual = useGameStore((s) => s.combatReplayManual);
   const combatCloseResult = useGameStore((s) => s.combatCloseResult);
   const clearVfx = useGameStore((s) => s.clearVfx);
 
@@ -101,6 +128,9 @@ export const CombatScreen: React.FC = () => {
 
   const [selectedDeployUid, setSelectedDeployUid] = useState<string | null>(null);
   const [hoverHex, setHoverHex] = useState<HexCoord | null>(null);
+  const [hoveredInitUid, setHoveredInitUid] = useState<string | null>(null);
+  const [pinnedInspectUid, setPinnedInspectUid] = useState<string | null>(null);
+  const [inspectRangeMode, setInspectRangeMode] = useState(false);
   const [mobileConfirmHex, setMobileConfirmHex] = useState<HexCoord | null>(null);
   const [spellMenuOpen, setSpellMenuOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -118,7 +148,6 @@ export const CombatScreen: React.FC = () => {
     [playerHero],
   );
 
-  // Measure outer arena container & compute exact 1:1 fitted board dimensions
   useEffect(() => {
     const el = arenaContainerRef.current;
     if (!el) return;
@@ -142,7 +171,6 @@ export const CombatScreen: React.FC = () => {
     return () => ro.disconnect();
   }, [combat?.phase]);
 
-  // Clear VFX queue after BattleVfxCanvas has consumed the events
   useEffect(() => {
     if (!combat || combat.vfxQueue.length === 0) return;
     const timer = window.setTimeout(() => {
@@ -151,7 +179,6 @@ export const CombatScreen: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [combat?.vfxQueue, clearVfx]);
 
-  // Run AI / Auto-combat step automatically
   const activeUnit = useMemo(() => {
     if (!combat || !combat.activeUnitId) return null;
     return combat.units.find((u) => u.uid === combat.activeUnitId && u.count > 0) ?? null;
@@ -177,12 +204,19 @@ export const CombatScreen: React.FC = () => {
     combatStepAuto,
   ]);
 
-  // Clear transient preview when unit changes
   useEffect(() => {
     setMobileConfirmHex(null);
     setHoverHex(null);
     setConfirmFlee(false);
+    setHoveredInitUid(null);
   }, [combat?.activeUnitId, combat?.phase, combat?.selectedSpellId]);
+
+  // Clear pinned inspect if that unit died
+  useEffect(() => {
+    if (!combat || !pinnedInspectUid) return;
+    const alive = combat.units.some((u) => u.uid === pinnedInspectUid && u.count > 0);
+    if (!alive) setPinnedInspectUid(null);
+  }, [combat, pinnedInspectUid]);
 
   const getHexCenterPx = useCallback(
     (coord: HexCoord) => {
@@ -232,13 +266,37 @@ export const CombatScreen: React.FC = () => {
   }, [combat?.siege]);
 
   const unitMap = useMemo(() => {
-    const map = new Map<string, (typeof combat extends null ? never : NonNullable<typeof combat>['units'][number])>();
+    const map = new Map<string, CombatUnit>();
     if (!combat) return map;
     for (const u of combat.units) {
       if (u.count > 0) map.set(hexKey({ col: u.col, row: u.row }), u);
     }
     return map;
   }, [combat]);
+
+  const hoveredUnit = hoverHex ? unitMap.get(hexKey(hoverHex)) ?? null : null;
+  const mobileConfirmUnit = mobileConfirmHex ? unitMap.get(hexKey(mobileConfirmHex)) ?? null : null;
+
+  const inspectedUnitUid =
+    hoveredInitUid ??
+    hoveredUnit?.uid ??
+    mobileConfirmUnit?.uid ??
+    pinnedInspectUid;
+
+  const inspectedUnit = useMemo(() => {
+    if (!combat || !inspectedUnitUid) return null;
+    return combat.units.find((u) => u.uid === inspectedUnitUid && u.count > 0) ?? null;
+  }, [combat, inspectedUnitUid]);
+
+  const enemyReachableKeys = useMemo(() => {
+    if (!combat || !inspectedUnit || inspectedUnit.side !== 'enemy' || inspectedUnit.count <= 0) {
+      return new Map<string, number>();
+    }
+    if (combat.phase === 'victory' || combat.phase === 'defeat') {
+      return new Map<string, number>();
+    }
+    return getEnemyReachableHexes(combat, inspectedUnit);
+  }, [combat, inspectedUnit]);
 
   const previewCoord = mobileConfirmHex ?? hoverHex;
   const preview: CombatActionPreview | null = useMemo(() => {
@@ -260,6 +318,14 @@ export const CombatScreen: React.FC = () => {
     const key = hexKey(coord);
     const clickedUnit = unitMap.get(key);
 
+    // Explicit Inspect Range Mode ("Portée") lets mobile/desktop tap any unit to lock its zone & tooltip
+    if (inspectRangeMode && clickedUnit) {
+      soundEngine.playSfx('click');
+      setPinnedInspectUid((prev) => (prev === clickedUnit.uid ? null : clickedUnit.uid));
+      setMobileConfirmHex(null);
+      return;
+    }
+
     if (combat.phase === 'deployment') {
       if (clickedUnit && clickedUnit.side === 'player') {
         soundEngine.playSfx('click');
@@ -273,6 +339,11 @@ export const CombatScreen: React.FC = () => {
         }
         return;
       }
+      if (clickedUnit && clickedUnit.side === 'enemy') {
+        soundEngine.playSfx('click');
+        setPinnedInspectUid((prev) => (prev === clickedUnit.uid ? null : clickedUnit.uid));
+        return;
+      }
       if (selectedDeployUid && deployCols.includes(coord.col) && !obstacleSet.has(key) && !clickedUnit) {
         soundEngine.playSfx('click');
         combatMoveDeployment(selectedDeployUid, coord);
@@ -281,15 +352,26 @@ export const CombatScreen: React.FC = () => {
       return;
     }
 
-    if (!isPlayerTurn) return;
+    if (!isPlayerTurn) {
+      if (clickedUnit) {
+        soundEngine.playSfx('click');
+        setPinnedInspectUid((prev) => (prev === clickedUnit.uid ? null : clickedUnit.uid));
+      }
+      return;
+    }
 
-    // On touch devices (or if mobile preview is active), 1st tap previews & 2nd tap confirms
     const isTouch = lastPointerType === 'touch';
     const isSameConfirm =
       mobileConfirmHex && mobileConfirmHex.col === coord.col && mobileConfirmHex.row === coord.row;
 
     const actionPreview = getActionPreview(combat, coord, playerHero);
     if (actionPreview.kind === 'blocked') {
+      if (clickedUnit) {
+        soundEngine.playSfx('click');
+        setPinnedInspectUid((prev) => (prev === clickedUnit.uid ? null : clickedUnit.uid));
+      } else {
+        setPinnedInspectUid(null);
+      }
       setMobileConfirmHex(null);
       return;
     }
@@ -302,6 +384,7 @@ export const CombatScreen: React.FC = () => {
 
     setMobileConfirmHex(null);
     setSpellMenuOpen(false);
+    setPinnedInspectUid(null);
     combatActOnHex(coord);
   };
 
@@ -314,13 +397,17 @@ export const CombatScreen: React.FC = () => {
     }
     setSpellMenuOpen(false);
     setMobileConfirmHex(null);
+    setInspectRangeMode(false);
   };
 
   const turnUnits = combat.turnOrder
     .map((uid) => combat.units.find((u) => u.uid === uid && u.count > 0))
     .filter((u): u is NonNullable<typeof u> => Boolean(u));
 
-  const targetUnitForPreview = preview ? unitMap.get(hexKey(preview.targetHex)) : null;
+  const previewTargetUnit = preview ? unitMap.get(hexKey(preview.targetHex)) ?? null : null;
+  const integratePreviewIntoUnitCard =
+    Boolean(inspectedUnit && preview && previewTargetUnit?.uid === inspectedUnit.uid);
+  const showStandalonePreviewBar = Boolean(preview && !integratePreviewIntoUnitCard);
 
   return (
     <div className="relative h-[100dvh] w-full flex flex-col overflow-hidden bg-obsidian-950 select-none">
@@ -341,9 +428,9 @@ export const CombatScreen: React.FC = () => {
 
       {/* Top Initiative & Status Bar */}
       <header className="relative z-30 border-b border-gold-500/30 bg-obsidian-950/90 backdrop-blur-md px-2 sm:px-4 pt-safe pb-2 shrink-0">
-        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2">
+        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-1.5 sm:gap-2">
           {/* Round & Mana */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <div className="rounded-lg border border-gold-500/40 bg-obsidian-900/90 px-2 sm:px-2.5 py-1 text-center leading-tight">
               <div className="text-[9px] uppercase tracking-widest text-parchment-400">Tour</div>
               <div className="font-display text-xs sm:text-sm font-bold text-gold-300">
@@ -360,20 +447,30 @@ export const CombatScreen: React.FC = () => {
             )}
           </div>
 
-          {/* Ordered Initiative Pips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-1 flex-1 justify-start sm:justify-center min-w-0">
+          {/* Ordered Initiative Pips (Hover/Tap to Inspect & Show Enemy Range) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 flex-1 justify-start sm:justify-center min-w-0">
             {turnUnits.slice(0, 12).map((u, idx) => {
               const def = getUnit(u.unitId);
               const isAct = u.uid === combat.activeUnitId;
+              const isInspected = u.uid === inspectedUnitUid;
               const isPlayer = u.side === 'player';
               return (
-                <div
+                <button
                   key={`${u.uid}_${idx}`}
-                  title={`${def.name} (×${u.count})`}
-                  className={`relative rounded-full overflow-hidden border-2 shrink-0 transition ${
+                  type="button"
+                  onMouseEnter={() => setHoveredInitUid(u.uid)}
+                  onMouseLeave={() => setHoveredInitUid((prev) => (prev === u.uid ? null : prev))}
+                  onClick={() => {
+                    soundEngine.playSfx('click');
+                    setPinnedInspectUid((prev) => (prev === u.uid ? null : u.uid));
+                  }}
+                  aria-label={`${def.name} (×${u.count})`}
+                  className={`relative rounded-full overflow-hidden border-2 shrink-0 transition focus:outline-none ${
                     isAct
                       ? 'h-9 w-9 sm:h-11 sm:w-11 border-gold-300 shadow-gold'
-                      : 'h-7 w-7 sm:h-9 sm:w-9 opacity-80'
+                      : 'h-7 w-7 sm:h-9 sm:w-9 opacity-85 hover:opacity-100'
+                  } ${
+                    isInspected ? 'ring-2 ring-rose-400 scale-105 opacity-100' : ''
                   } ${
                     isPlayer
                       ? isAct ? '' : 'border-emerald-400/80'
@@ -384,21 +481,41 @@ export const CombatScreen: React.FC = () => {
                   <span className="absolute bottom-0 right-0 bg-obsidian-950/90 px-1 text-[8px] font-bold text-parchment-100 leading-tight">
                     {u.count}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
 
-          {/* Combat Log toggle */}
-          <button
-            type="button"
-            onClick={() => setLogOpen((v) => !v)}
-            className="btn-obsidian rounded-lg p-2 min-h-[38px] min-w-[38px] flex items-center justify-center shrink-0"
-            aria-label="Journal du combat"
-            title="Journal du combat"
-          >
-            <ScrollText className="h-4 w-4 text-gold-400" />
-          </button>
+          {/* Right Controls: Range Inspect Toggle & Combat Log */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playSfx('click');
+                setInspectRangeMode((v) => !v);
+              }}
+              className={`rounded-lg px-2 py-2 min-h-[38px] flex items-center gap-1 text-[11px] font-display uppercase tracking-wide border transition ${
+                inspectRangeMode
+                  ? 'border-rose-400 bg-rose-950/85 text-rose-200 shadow-[0_0_14px_rgba(244,63,94,0.4)]'
+                  : 'btn-obsidian text-parchment-200'
+              }`}
+              aria-label="Inspecter portée ennemie"
+              title="Inspecter la portée et les capacités"
+            >
+              <Eye className="h-4 w-4 text-rose-300 shrink-0" />
+              <span className="hidden md:inline">Portée</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLogOpen((v) => !v)}
+              className="btn-obsidian rounded-lg p-2 min-h-[38px] min-w-[38px] flex items-center justify-center shrink-0"
+              aria-label="Journal du combat"
+              title="Journal du combat"
+            >
+              <ScrollText className="h-4 w-4 text-gold-400" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -449,6 +566,28 @@ export const CombatScreen: React.FC = () => {
         className="relative z-10 flex-1 w-full flex items-center justify-center p-1 sm:p-2 min-h-0"
         onPointerDown={(e) => setLastPointerType(e.pointerType || 'mouse')}
       >
+        {/* Enemy Zone Active Legend Badge */}
+        <AnimatePresence>
+          {enemyReachableKeys.size > 0 && inspectedUnit && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="pointer-events-none absolute top-2 left-2.5 z-30 inline-flex items-center gap-1.5 rounded-full border border-rose-400/80 bg-obsidian-950/90 px-2.5 py-1 text-[10px] sm:text-[11px] font-semibold text-rose-200 shadow-[0_0_14px_rgba(220,38,92,0.45)]"
+            >
+              <Footprints className="h-3.5 w-3.5 text-rose-300 shrink-0" />
+              <span>Zone ennemie : {enemyReachableKeys.size} hex</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Inspect Range Mode Indicator */}
+        {inspectRangeMode && enemyReachableKeys.size === 0 && (
+          <div className="pointer-events-none absolute top-2 left-2.5 z-30 inline-flex items-center gap-1.5 rounded-full border border-rose-400/60 bg-obsidian-950/90 px-2.5 py-1 text-[10px] text-rose-200">
+            <Eye className="h-3.5 w-3.5" /> Touchez une créature pour inspecter
+          </div>
+        )}
+
         <div
           className="relative shrink-0"
           style={{ width: boardSize.width, height: boardSize.height }}
@@ -467,6 +606,10 @@ export const CombatScreen: React.FC = () => {
                 <stop offset="0%" stopColor="rgba(243,210,132,0.55)" />
                 <stop offset="100%" stopColor="rgba(243,210,132,0)" />
               </radialGradient>
+              <radialGradient id="inspect-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="rgba(251,113,133,0.48)" />
+                <stop offset="100%" stopColor="rgba(251,113,133,0)" />
+              </radialGradient>
             </defs>
 
             {/* Layer 1: Hex Tiles */}
@@ -477,6 +620,7 @@ export const CombatScreen: React.FC = () => {
               const wall = wallMap.get(key);
               const isReachable = reachableKeys.has(key);
               const isTarget = targetKeys.has(key);
+              const isEnemyReach = enemyReachableKeys.has(key);
               const isDeployHex = combat.phase === 'deployment' && deployCols.includes(coord.col) && !isObs;
               const isSpellMode = Boolean(combat.selectedSpellId);
               const isHovered = hoverHex?.col === coord.col && hoverHex?.row === coord.row;
@@ -529,6 +673,18 @@ export const CombatScreen: React.FC = () => {
                     strokeDasharray={strokeDash}
                   />
 
+                  {/* Distinct Enemy Movement Threat Zone Overlay */}
+                  {isEnemyReach && (
+                    <polygon
+                      points={getHexPolygonPoints(cx, cy, isTarget || isReachable ? HEX_R - 6 : HEX_R - 2.5)}
+                      fill="rgba(220, 38, 92, 0.22)"
+                      stroke="#fb7185"
+                      strokeWidth="2.1"
+                      strokeDasharray="6 4"
+                      className="animate-enemy-zone-dash pointer-events-none"
+                    />
+                  )}
+
                   {/* Obstacle boulder silhouette */}
                   {isObs && (
                     <g transform={`translate(${cx}, ${cy})`} pointerEvents="none">
@@ -560,7 +716,6 @@ export const CombatScreen: React.FC = () => {
                           <line x1="-10" y1="-22" x2="-10" y2="22" stroke="#1a0d0a" strokeWidth="3" />
                           <line x1="10" y1="-22" x2="10" y2="22" stroke="#1a0d0a" strokeWidth="3" />
                           <line x1="-22" y1="0" x2="22" y2="0" stroke="#a87f32" strokeWidth="3" />
-                          {/* Gate HP Bar */}
                           <rect x="-20" y="16" width="40" height="6" rx="2" fill="#0b090c" stroke="#f3d284" strokeWidth="0.8" />
                           <rect
                             x="-19"
@@ -602,6 +757,7 @@ export const CombatScreen: React.FC = () => {
               const def = getUnit(u.unitId);
               const { x: cx, y: cy } = getHexCenterVb({ col: u.col, row: u.row });
               const isAct = combat.phase === 'active' && u.uid === combat.activeUnitId;
+              const isInspected = u.uid === inspectedUnitUid;
               const isPlayer = u.side === 'player';
               const isDeploySelected = selectedDeployUid === u.uid;
               const hpPct = Math.max(0, Math.min(1, u.currentHp / Math.max(1, u.maxHp)));
@@ -613,16 +769,25 @@ export const CombatScreen: React.FC = () => {
                   className="pointer-events-none"
                 >
                   {isAct && <circle r={HEX_R * 0.92} fill="url(#active-glow)" />}
-                  {(isAct || isDeploySelected) && (
+                  {isInspected && !isAct && (
+                    <circle r={HEX_R * 0.88} fill={isPlayer ? 'url(#active-glow)' : 'url(#inspect-glow)'} />
+                  )}
+                  {(isAct || isDeploySelected || isInspected) && (
                     <circle
                       r={HEX_R * 0.72}
                       fill="none"
-                      stroke={isDeploySelected ? '#ff8b3d' : '#f8e3a8'}
+                      stroke={
+                        isDeploySelected
+                          ? '#ff8b3d'
+                          : isInspected && !isPlayer
+                            ? '#fb7185'
+                            : '#f8e3a8'
+                      }
                       strokeWidth="3.5"
+                      strokeDasharray={isInspected && !isAct && !isDeploySelected ? '6 4' : undefined}
                     />
                   )}
 
-                  {/* Circular unit portrait */}
                   <circle
                     r={HEX_R * 0.65}
                     fill="#120e15"
@@ -639,7 +804,6 @@ export const CombatScreen: React.FC = () => {
                     clipPath="url(#unit-hex-clip)"
                   />
 
-                  {/* Status pips (top-left) */}
                   {u.defending && (
                     <g transform="translate(-20, -20)">
                       <circle r="9" fill="#0b090c" stroke="#38bdf8" strokeWidth="1.6" />
@@ -650,7 +814,6 @@ export const CombatScreen: React.FC = () => {
                     <circle cx="-22" cy="-18" r="4.5" fill="#fbbf24" stroke="#0b090c" strokeWidth="1.2" />
                   )}
 
-                  {/* Buff dots (top-right) */}
                   {u.buffs.iceShackleRounds > 0 && (
                     <circle cx="22" cy="-18" r="5" fill="#38bdf8" stroke="#0b090c" strokeWidth="1.2" />
                   )}
@@ -661,7 +824,6 @@ export const CombatScreen: React.FC = () => {
                     <circle cx="14" cy="-24" r="4.5" fill="#facc15" stroke="#0b090c" strokeWidth="1.2" />
                   )}
 
-                  {/* Unit Count Pill (bottom-right) */}
                   <g transform="translate(18, 17)">
                     <rect
                       x="-17"
@@ -684,7 +846,6 @@ export const CombatScreen: React.FC = () => {
                     </text>
                   </g>
 
-                  {/* Thin HP Bar (bottom) */}
                   <rect
                     x="-22"
                     y="28"
@@ -721,48 +882,249 @@ export const CombatScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Action Preview Tooltip (Hover PC / 1st Tap Mobile) */}
+        {/* Unified Rich Creature Stats & Abilities Hover/Inspect Tooltip (with integrated attack preview!) */}
         <AnimatePresence>
-          {preview && (
+          {inspectedUnit && (() => {
+            const def = getUnit(inspectedUnit.unitId);
+            const faction = getFaction(def.factionId);
+            const isPlayer = inspectedUnit.side === 'player';
+            const hpPct = Math.max(0, Math.min(100, Math.round((inspectedUnit.currentHp / Math.max(1, inspectedUnit.maxHp)) * 100)));
+
+            return (
+              <motion.aside
+                key={inspectedUnit.uid}
+                initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                transition={{ duration: 0.14 }}
+                className={`tooltip-obsidian absolute z-30 rounded-xl p-3 w-[calc(100%-1rem)] max-w-[340px] sm:w-80 bottom-2 inset-x-0 mx-auto sm:mx-0 sm:inset-x-auto sm:bottom-auto sm:top-2.5 ${
+                  logOpen ? 'sm:right-[19rem]' : 'sm:right-2.5'
+                } ${mobileConfirmHex || pinnedInspectUid ? 'pointer-events-auto' : 'pointer-events-none'}`}
+              >
+                {/* Integrated Tactical Action Preview Banner */}
+                {integratePreviewIntoUnitCard && preview && (
+                  <div className="mb-2 rounded-lg border border-ember-400/70 bg-orange-950/75 px-2.5 py-2 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+                      {preview.estimatedMinDamage !== undefined && (
+                        <span className="text-ember-400 font-extrabold">
+                          {preview.estimatedMinDamage}–{preview.estimatedMaxDamage} dég.
+                        </span>
+                      )}
+                      {preview.estimatedMaxKills !== undefined && preview.estimatedMaxKills > 0 && (
+                        <span className="text-red-200 font-semibold">
+                          ({preview.estimatedMinKills}–{preview.estimatedMaxKills} morts)
+                        </span>
+                      )}
+                      {preview.healAmount !== undefined && (
+                        <span className="text-emerald-300 font-bold inline-flex items-center gap-0.5">
+                          <Heart className="h-3 w-3" /> +{preview.healAmount} PV
+                        </span>
+                      )}
+                      {preview.willRetaliate === true && (
+                        <span className="rounded bg-crimson-900/90 border border-crimson-500/70 px-1.5 py-0 text-[9px] text-red-200 font-bold">
+                          Riposte !
+                        </span>
+                      )}
+                      {preview.willRetaliate === false && (preview.kind === 'melee' || preview.kind === 'ranged') && (
+                        <span className="rounded bg-emerald-950/90 border border-emerald-500/60 px-1.5 py-0 text-[9px] text-emerald-300 font-bold">
+                          Sans riposte
+                        </span>
+                      )}
+                    </div>
+                    {mobileConfirmHex && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            combatActOnHex(mobileConfirmHex);
+                            setMobileConfirmHex(null);
+                          }}
+                          className="btn-ember flex-1 rounded-lg px-3 py-1.5 text-[11px] font-display uppercase font-bold inline-flex items-center justify-center gap-1 min-h-[34px]"
+                        >
+                          <Check className="h-3.5 w-3.5" /> Confirmer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMobileConfirmHex(null)}
+                          className="btn-obsidian rounded-lg p-1.5 min-h-[34px] min-w-[34px] flex items-center justify-center"
+                          aria-label="Annuler"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Creature Header */}
+                <div className="flex items-start gap-2.5">
+                  <img
+                    src={def.portrait}
+                    alt={def.name}
+                    className={`h-11 w-11 rounded-lg object-cover border-2 shrink-0 ${
+                      isPlayer ? 'border-emerald-400' : 'border-crimson-500'
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={`rounded-full border px-1.5 py-0 text-[9px] uppercase tracking-wider font-bold ${
+                          isPlayer
+                            ? 'border-emerald-400/60 bg-emerald-950/80 text-emerald-300'
+                            : 'border-crimson-500/70 bg-crimson-900/80 text-red-200'
+                        }`}
+                      >
+                        {isPlayer ? 'Allié' : 'Ennemi'}
+                      </span>
+                      <span className="rounded-full border border-gold-500/35 bg-obsidian-950/80 px-1.5 py-0 text-[9px] text-parchment-300">
+                        Rang {def.tier}
+                      </span>
+                      {inspectedUnit.flying && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full border border-sky-400/50 bg-sky-950/75 px-1.5 py-0 text-[9px] text-sky-200">
+                          <Feather className="h-2.5 w-2.5" /> Volant
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-display text-sm text-gold-300 leading-tight mt-0.5 truncate">
+                      {def.name} <span className="text-parchment-100 font-bold">×{inspectedUnit.count}</span>
+                    </h3>
+                    <p className="text-[10px] text-parchment-400 truncate">{faction.name}</p>
+                  </div>
+
+                  {pinnedInspectUid === inspectedUnit.uid && (
+                    <button
+                      type="button"
+                      onClick={() => setPinnedInspectUid(null)}
+                      className="text-parchment-400 hover:text-gold-300 p-0.5"
+                      aria-label="Fermer fiche créature"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* HP Bar */}
+                <div className="mt-2 flex items-center gap-2 text-[10px]">
+                  <span className="text-parchment-400">PV</span>
+                  <div className="flex-1 h-2 rounded-full bg-obsidian-950 border border-white/10 overflow-hidden">
+                    <div
+                      className={`h-full ${hpPct > 50 ? 'bg-emerald-400' : hpPct > 25 ? 'bg-amber-400' : 'bg-red-500'}`}
+                      style={{ width: `${hpPct}%` }}
+                    />
+                  </div>
+                  <span className="font-bold text-parchment-100 tabular-nums">
+                    {inspectedUnit.currentHp}/{inspectedUnit.maxHp}
+                  </span>
+                </div>
+
+                {/* Core Stats Grid */}
+                <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] text-parchment-200">
+                  <div className="rounded border border-gold-500/20 bg-obsidian-950/70 px-1.5 py-1 flex justify-between">
+                    <span className="text-parchment-400">Atq</span>
+                    <strong className="text-ember-400 tabular-nums">{inspectedUnit.attack}</strong>
+                  </div>
+                  <div className="rounded border border-gold-500/20 bg-obsidian-950/70 px-1.5 py-1 flex justify-between">
+                    <span className="text-parchment-400">Déf</span>
+                    <strong className="text-sky-300 tabular-nums">{inspectedUnit.defense}</strong>
+                  </div>
+                  <div className="rounded border border-gold-500/20 bg-obsidian-950/70 px-1.5 py-1 flex justify-between">
+                    <span className="text-parchment-400">Vit</span>
+                    <strong className="text-emerald-300 tabular-nums">{inspectedUnit.speed} hex</strong>
+                  </div>
+                  <div className="rounded border border-gold-500/20 bg-obsidian-950/70 px-1.5 py-1 flex justify-between col-span-2">
+                    <span className="text-parchment-400">Dégâts</span>
+                    <strong className="text-gold-300 tabular-nums">
+                      {inspectedUnit.damageMin}–{inspectedUnit.damageMax}
+                    </strong>
+                  </div>
+                  <div className="rounded border border-gold-500/20 bg-obsidian-950/70 px-1.5 py-1 flex justify-between">
+                    <span className="text-parchment-400">Rip.</span>
+                    <strong className="text-amber-300 tabular-nums">
+                      {inspectedUnit.retaliationsLeft}/{inspectedUnit.maxRetaliations}
+                    </strong>
+                  </div>
+                </div>
+
+                {inspectedUnit.range > 1 && (
+                  <div className="mt-1.5 text-[10px] text-amber-200 flex items-center justify-between rounded border border-amber-500/30 bg-amber-950/40 px-2 py-0.5">
+                    <span>Portée de tir : {inspectedUnit.range} hex</span>
+                    <span className="font-bold tabular-nums">Munitions : {inspectedUnit.ammo}</span>
+                  </div>
+                )}
+
+                {/* Active Buffs / Debuffs */}
+                {(inspectedUnit.defending ||
+                  inspectedUnit.buffs.scaleArmorRounds > 0 ||
+                  inspectedUnit.buffs.hasteRounds > 0 ||
+                  inspectedUnit.buffs.furyRounds > 0 ||
+                  inspectedUnit.buffs.iceShackleRounds > 0) && (
+                  <div className="mt-1.5 flex flex-wrap gap-1 text-[9px]">
+                    {inspectedUnit.defending && (
+                      <span className="rounded border border-sky-400/50 bg-sky-950/70 px-1.5 py-0.5 text-sky-200">
+                        En défense
+                      </span>
+                    )}
+                    {inspectedUnit.buffs.scaleArmorRounds > 0 && (
+                      <span className="rounded border border-amber-400/50 bg-amber-950/70 px-1.5 py-0.5 text-amber-200">
+                        Écaille ({inspectedUnit.buffs.scaleArmorRounds}t)
+                      </span>
+                    )}
+                    {inspectedUnit.buffs.hasteRounds > 0 && (
+                      <span className="rounded border border-emerald-400/50 bg-emerald-950/70 px-1.5 py-0.5 text-emerald-200">
+                        Hâte ({inspectedUnit.buffs.hasteRounds}t)
+                      </span>
+                    )}
+                    {inspectedUnit.buffs.furyRounds > 0 && (
+                      <span className="rounded border border-orange-400/50 bg-orange-950/70 px-1.5 py-0.5 text-orange-200">
+                        Fureur ({inspectedUnit.buffs.furyRounds}t)
+                      </span>
+                    )}
+                    {inspectedUnit.buffs.iceShackleRounds > 0 && (
+                      <span className="rounded border border-cyan-400/50 bg-cyan-950/70 px-1.5 py-0.5 text-cyan-200">
+                        Entrave ({inspectedUnit.buffs.iceShackleRounds}t)
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* All Special Abilities with French Explanations */}
+                {def.abilities.length > 0 && (
+                  <div className="mt-2 pt-1.5 border-t border-gold-500/20 space-y-1 max-h-28 overflow-y-auto pr-0.5">
+                    {def.abilities.map((ab) => (
+                      <div key={ab} className="text-[10px] leading-snug">
+                        <span className="font-semibold text-gold-300">
+                          {ABILITY_LABELS[ab] ?? ab}
+                        </span>
+                        {def.abilityDescriptions[ab] ? (
+                          <span className="text-parchment-300">
+                            {' '}— {def.abilityDescriptions[ab].replace(/^[^:]+:\s*/, '')}
+                          </span>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </motion.aside>
+            );
+          })()}
+        </AnimatePresence>
+
+        {/* Standalone Compact Move / Gate Action Preview (when not pointing at a unit) */}
+        <AnimatePresence>
+          {showStandalonePreviewBar && preview && (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
-              className="fixed sm:absolute bottom-24 sm:bottom-3 left-1/2 -translate-x-1/2 z-30 panel-gold rounded-xl px-3.5 py-2.5 flex items-center gap-3 max-w-[94vw] shadow-obsidian"
+              className="fixed sm:absolute bottom-24 sm:bottom-3 inset-x-0 mx-auto w-fit z-30 panel-gold rounded-xl px-3.5 py-2 flex items-center gap-3 max-w-[94vw] shadow-obsidian"
             >
               <div className="text-xs leading-snug">
-                <div className="font-display text-gold-300 font-semibold">
-                  {targetUnitForPreview
-                    ? getUnit(targetUnitForPreview.unitId).name
-                    : preview.label}
-                </div>
-                <div className="flex items-center gap-2 flex-wrap text-[11px] text-parchment-200 mt-0.5">
-                  {preview.estimatedMinDamage !== undefined && (
-                    <span className="text-ember-400 font-bold">
-                      {preview.estimatedMinDamage}–{preview.estimatedMaxDamage} dég.
-                    </span>
-                  )}
-                  {preview.estimatedMaxKills !== undefined && preview.estimatedMaxKills > 0 && (
-                    <span className="text-red-300">
-                      ({preview.estimatedMinKills}–{preview.estimatedMaxKills} morts)
-                    </span>
-                  )}
-                  {preview.healAmount !== undefined && (
-                    <span className="text-emerald-300 font-bold inline-flex items-center gap-0.5">
-                      <Heart className="h-3 w-3" /> +{preview.healAmount} PV
-                    </span>
-                  )}
-                  {preview.willRetaliate === true && (
-                    <span className="rounded bg-crimson-900/80 border border-crimson-500/60 px-1.5 text-[10px] text-red-200">
-                      Riposte !
-                    </span>
-                  )}
-                  {preview.willRetaliate === false && (preview.kind === 'melee' || preview.kind === 'ranged') && (
-                    <span className="rounded bg-emerald-950/80 border border-emerald-500/50 px-1.5 text-[10px] text-emerald-300">
-                      Sans riposte
-                    </span>
-                  )}
-                </div>
+                <div className="font-display text-gold-300 font-semibold">{preview.label}</div>
+                {preview.estimatedMinDamage !== undefined && (
+                  <div className="text-[11px] text-ember-400 font-bold">
+                    {preview.estimatedMinDamage}–{preview.estimatedMaxDamage} dég.
+                  </div>
+                )}
               </div>
 
               {mobileConfirmHex && (
@@ -798,7 +1160,7 @@ export const CombatScreen: React.FC = () => {
               initial={{ opacity: 0, x: 24 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 24 }}
-              className="absolute top-2 right-2 bottom-2 w-72 max-w-[85vw] panel-obsidian rounded-2xl z-30 flex flex-col overflow-hidden"
+              className="absolute top-2 right-2 bottom-2 w-72 max-w-[85vw] panel-obsidian rounded-2xl z-40 flex flex-col overflow-hidden"
             >
               <div className="flex items-center justify-between p-3 border-b border-gold-500/20">
                 <span className="font-display text-xs uppercase tracking-widest text-gold-300">
@@ -994,7 +1356,7 @@ export const CombatScreen: React.FC = () => {
         </div>
       </footer>
 
-      {/* Dramatic Combat Result Overlay */}
+      {/* Dramatic Combat Result Overlay (with Manual Replay!) */}
       <AnimatePresence>
         {(combat.phase === 'victory' || combat.phase === 'defeat') && combat.result && (
           <motion.div
@@ -1010,7 +1372,12 @@ export const CombatScreen: React.FC = () => {
                 combat.result.outcome === 'victory' ? 'panel-gold rarity-legendary' : 'panel-ember border-crimson-500/80'
               }`}
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
+                {combat.usedAutoCombat && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-950/75 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+                    <Bot className="h-3 w-3" /> Combat résolu en Auto
+                  </div>
+                )}
                 {combat.result.outcome === 'victory' ? (
                   <Crown className="h-12 w-12 text-amber-300 mx-auto drop-shadow-[0_0_16px_rgba(245,158,11,0.75)]" />
                 ) : (
@@ -1026,7 +1393,6 @@ export const CombatScreen: React.FC = () => {
                 <p className="text-xs sm:text-sm text-parchment-200">{combat.result.summary}</p>
               </div>
 
-              {/* Rewards */}
               {combat.result.outcome === 'victory' && (
                 <div className="flex items-center justify-center gap-2.5 flex-wrap text-xs">
                   <span className="rounded-lg border border-gold-400/50 bg-obsidian-950/75 px-3 py-1.5 text-gold-300 font-bold inline-flex items-center gap-1">
@@ -1092,7 +1458,6 @@ export const CombatScreen: React.FC = () => {
                 );
               })()}
 
-              {/* Losses */}
               <div className="grid grid-cols-2 gap-3 text-left text-[11px]">
                 <div className="rounded-xl border border-gold-500/20 bg-obsidian-950/70 p-2.5">
                   <div className="font-display text-[10px] uppercase tracking-wider text-emerald-300 mb-1">
@@ -1124,16 +1489,36 @@ export const CombatScreen: React.FC = () => {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playSfx('click');
-                  combatCloseResult();
-                }}
-                className="btn-gilded w-full rounded-xl py-3 font-display uppercase tracking-widest text-xs font-bold inline-flex items-center justify-center gap-2"
-              >
-                <Flame className="h-4 w-4" /> Continuer
-              </button>
+              <div className={`flex flex-col sm:flex-row gap-2.5 ${canReplayCombat ? '' : ''}`}>
+                {canReplayCombat && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playSfx('sword');
+                      combatReplayManual();
+                    }}
+                    className={`${
+                      combat.usedAutoCombat ? 'btn-gilded' : 'btn-obsidian'
+                    } flex-1 rounded-xl py-3 px-4 font-display uppercase tracking-wider text-xs font-bold inline-flex items-center justify-center gap-2`}
+                  >
+                    <RotateCcw className="h-4 w-4 shrink-0" />
+                    Rejouer le combat (manuel)
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSfx('click');
+                    combatCloseResult();
+                  }}
+                  className={`${
+                    canReplayCombat && combat.usedAutoCombat ? 'btn-obsidian' : 'btn-gilded'
+                  } flex-1 rounded-xl py-3 px-4 font-display uppercase tracking-widest text-xs font-bold inline-flex items-center justify-center gap-2`}
+                >
+                  <Flame className="h-4 w-4 shrink-0" /> Continuer
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

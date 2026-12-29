@@ -582,6 +582,20 @@ export function getReachableMoveHexes(
   );
 }
 
+/**
+ * Returns reachable movement hexes for an enemy unit (respecting speed, obstacles,
+ * intact siege walls/gate for ground units, and flying bypass).
+ */
+export function getEnemyReachableHexes(
+  state: CombatState,
+  enemyUnit: CombatUnit,
+): Map<string, number> {
+  if (enemyUnit.count <= 0) {
+    return new Map<string, number>();
+  }
+  return getReachableMoveHexes(state, enemyUnit);
+}
+
 function getAttackPositionsForTarget(
   state: CombatState,
   attacker: CombatUnit,

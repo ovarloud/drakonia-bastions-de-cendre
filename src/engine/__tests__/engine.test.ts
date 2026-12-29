@@ -3,10 +3,18 @@ import {
   ARTIFACTS,
   BUILDINGS,
   CHAPTERS,
+  FACTIONS,
+  getFaction,
+  getFactionBuildingMeta,
+  getFactionUnitForDwelling,
+  getFactionUnitOrder,
+  getUnit,
   HERO_DEFINITIONS,
+  PLAYABLE_FACTIONS,
   SPELLS,
   UNITS,
 } from '../../data';
+import type { BuildingId, FactionId } from '../../types/game';
 import {
   findAdventurePath,
   isTerrainWalkable,
@@ -19,6 +27,7 @@ import {
   combatWaitTurn,
   createCombatState,
   executeCombatAction,
+  getEnemyReachableHexes,
   getReachableMoveHexes,
   moveDeploymentUnit,
   startCombatBattle,
@@ -99,8 +108,19 @@ describe('hexGrid', () => {
 });
 
 describe('campaign map integrity & 100% reachability', () => {
+  it('registers all 6 campaign chapters and 4 playable factions', () => {
+    expect(CHAPTERS.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(PLAYABLE_FACTIONS.map((f) => f.id)).toEqual(
+      expect.arrayContaining(['draconic', 'obsidian_legion', 'goblinoid', 'infernal']),
+    );
+    expect(PLAYABLE_FACTIONS.length).toBe(4);
+  });
+
   for (const chapter of CHAPTERS) {
     it(`Chapter ${chapter.id} (${chapter.title}) has valid references and full reachability`, () => {
+      if (chapter.playerFactionId) {
+        expect(FACTIONS[chapter.playerFactionId], `Unknown playerFactionId ${chapter.playerFactionId}`).toBeDefined();
+      }
       // Check dimensions
       expect(chapter.terrain.length).toBe(chapter.height);
       for (const row of chapter.terrain) {
@@ -150,6 +170,7 @@ describe('campaign map integrity & 100% reachability', () => {
 
       // Check towns
       for (const town of chapter.towns) {
+        expect(FACTIONS[town.factionId], `Unknown factionId ${town.factionId} in ${town.id}`).toBeDefined();
         expect(
           isTerrainWalkable(chapter.terrain[town.y][town.x]),
           `Town ${town.id} not walkable`,
@@ -160,6 +181,10 @@ describe('campaign map integrity & 100% reachability', () => {
         ).toBe(true);
         for (const bId of town.buildings) {
           expect(BUILDINGS[bId], `Unknown building ${bId} in ${town.id}`).toBeDefined();
+          expect(getFactionBuildingMeta(town.factionId, bId).id).toBe(bId);
+        }
+        for (const unitId of Object.keys(town.availableUnits)) {
+          expect(UNITS[unitId], `Unknown available unit ${unitId} in town ${town.id}`).toBeDefined();
         }
         for (const stack of town.garrison) {
           if (stack) {
@@ -373,6 +398,66 @@ describe('townLogic', () => {
     );
     expect(income.gold).toBe(250 + 500 + 500 + 200);
   });
+
+  it('supports building, recruitment, and weekly growth across all 4 playable factions', () => {
+    const rich = { gold: 50000, wood: 100, ore: 100, crystals: 60 };
+    const dwellingIds: BuildingId[] = [
+      'kobold_warren',
+      'ember_archery',
+      'ash_roost',
+      'draconid_barracks',
+      'flame_sanctum',
+      'dragon_eyrie',
+    ];
+    const factionIds: FactionId[] = ['draconic', 'obsidian_legion', 'goblinoid', 'infernal'];
+
+    for (const factionId of factionIds) {
+      const unitOrder = getFactionUnitOrder(factionId);
+      expect(unitOrder.length).toBeGreaterThanOrEqual(6);
+
+      // Verify all 6 dwellings map to faction-specific tier units
+      dwellingIds.forEach((bId, idx) => {
+        expect(getFactionUnitForDwelling(factionId, bId)).toBe(unitOrder[idx]);
+      });
+
+      const baseTown = {
+        ...CHAPTERS[0].towns[0],
+        id: `test_${factionId}`,
+        name: getFaction(factionId).name,
+        factionId,
+        owner: 'player' as const,
+        buildings: [] as BuildingId[],
+        builtToday: false,
+        availableUnits: {},
+        garrison: [null, null, null, null, null, null],
+      };
+
+      // Prerequisite error uses faction-aware building name
+      const councilName = getFactionBuildingMeta(factionId, 'council_hall').name;
+      const capCheck = canBuildBuilding(baseTown, 'capitol', rich);
+      expect(capCheck.ok).toBe(false);
+      expect(capCheck.reason).toContain(councilName);
+
+      // Build tier-1 dwelling -> populates faction tier-1 unit
+      const built = buildBuilding(baseTown, 'kobold_warren', rich);
+      expect(built.ok).toBe(true);
+      const t1Unit = unitOrder[0];
+      expect(built.town.availableUnits[t1Unit]).toBeGreaterThan(0);
+
+      // Recruit 1 unit of tier-1
+      const rec = recruitCreature(built.town, t1Unit, 1, built.resources, null);
+      expect(rec.ok).toBe(true);
+      expect(rec.town.garrison[0]).toEqual({ unitId: t1Unit, count: 1 });
+
+      // Weekly growth increments faction unit stock
+      const before = rec.town.availableUnits[t1Unit] ?? 0;
+      const grown = processWeeklyGrowth({ ...rec.town, builtToday: false });
+      expect(grown.availableUnits[t1Unit]).toBeGreaterThan(before);
+    }
+
+    // Draconic keeps V1 identity intact
+    expect(getFactionUnitForDwelling('draconic', 'kobold_warren')).toBe('kobold_lancer');
+  });
 });
 
 describe('combatEngine', () => {
@@ -482,6 +567,67 @@ describe('combatEngine', () => {
     expect(end?.unlockedHeroId).toBe('kaelen');
     expect(end?.xpEarned).toBeGreaterThanOrEqual(500);
   });
+
+  it('computes getEnemyReachableHexes respecting speed, obstacles, siege wall blocking, and flying bypass', () => {
+    const baseState = createCombatState({
+      arenaTheme: 'volcanic_siege',
+      title: 'Test Enemy Reach',
+      attackerArmy: [{ unitId: 'kobold_lancer', count: 5 }],
+      defenderArmy: [
+        { unitId: 'goblin_raider', count: 6 },
+        { unitId: 'ancient_crimson_dragon', count: 1 },
+      ],
+      playerIsAttacker: true,
+      isSiege: true,
+      wallLevel: 2,
+    });
+    const obstacle = { col: 8, row: 2 };
+    const state = {
+      ...baseState,
+      obstacles: [obstacle],
+    };
+
+    const groundEnemy = {
+      ...state.units.find((u) => u.side === 'enemy' && u.unitId === 'goblin_raider')!,
+      col: 9,
+      row: 3,
+      speed: 4,
+      flying: false,
+    };
+    const flyingEnemy = {
+      ...state.units.find((u) => u.side === 'enemy' && u.unitId === 'ancient_crimson_dragon')!,
+      col: 9,
+      row: 4,
+      speed: 4,
+      flying: true,
+    };
+    const hydrated = {
+      ...state,
+      units: state.units.map((u) => {
+        if (u.uid === groundEnemy.uid) return groundEnemy;
+        if (u.uid === flyingEnemy.uid) return flyingEnemy;
+        return u;
+      }),
+    };
+
+    const groundReach = getEnemyReachableHexes(hydrated, groundEnemy);
+    expect(groundReach.size).toBeGreaterThan(0);
+    expect(groundReach.has(hexKey({ col: groundEnemy.col, row: groundEnemy.row }))).toBe(false);
+    expect(groundReach.has(hexKey(obstacle))).toBe(false);
+    expect(groundReach.has(hexKey({ col: 7, row: 3 }))).toBe(false);
+    expect(groundReach.has(hexKey({ col: 6, row: 3 }))).toBe(false);
+    for (const dist of groundReach.values()) {
+      expect(dist).toBeLessThanOrEqual(4);
+    }
+
+    const flyingReach = getEnemyReachableHexes(hydrated, flyingEnemy);
+    expect(flyingReach.has(hexKey(obstacle))).toBe(false);
+    expect(flyingReach.has(hexKey({ col: 7, row: 3 }))).toBe(false);
+    expect(flyingReach.has(hexKey({ col: 6, row: 3 }))).toBe(true);
+
+    // Dead enemy stack has no reachable hexes
+    expect(getEnemyReachableHexes(hydrated, { ...groundEnemy, count: 0 }).size).toBe(0);
+  });
 });
 
 describe('gameStore unlocks & saveSystem', () => {
@@ -526,6 +672,7 @@ describe('gameStore unlocks & saveSystem', () => {
     useGameStore.setState({ combat: victoryCombat });
     useGameStore.getState().combatCloseResult();
 
+    expect(useGameStore.getState().canReplayCombat).toBe(false);
     expect(useGameStore.getState().campaign.unlockedLegendaryHeroIds).toContain('kaelen');
     expect(useGameStore.getState().chapter!.heroes.some((h) => h.definitionId === 'kaelen')).toBe(true);
     expect(useGameStore.getState().modals.some((m) => m.type === 'legendary_unlock' && m.heroId === 'kaelen')).toBe(true);
@@ -644,5 +791,192 @@ describe('gameStore unlocks & saveSystem', () => {
 
     deleteSaveSlot('slot_test');
     expect(listSaveSlots().some((s) => s.slotId === 'slot_test')).toBe(false);
+  });
+
+  it('launches faction chapters 4, 5, and 6 cleanly from start without inheriting Aldric snapshot', () => {
+    const baseCampaign = useGameStore.getState().campaign;
+    useGameStore.setState({
+      campaign: {
+        ...baseCampaign,
+        highestUnlockedChapter: 1,
+        mainHeroSnapshot: snapshotHero({
+          ...createHeroFromDefinition('aldric', 'player', 0, 0),
+          level: 6,
+          attack: 12,
+        }),
+      },
+    });
+
+    const cases: { chapterId: number; expectedFaction: FactionId }[] = [
+      { chapterId: 4, expectedFaction: 'obsidian_legion' },
+      { chapterId: 5, expectedFaction: 'goblinoid' },
+      { chapterId: 6, expectedFaction: 'infernal' },
+    ];
+
+    for (const { chapterId, expectedFaction } of cases) {
+      useGameStore.getState().startChapter(chapterId);
+      const ch = useGameStore.getState().chapter!;
+      expect(ch.chapterId).toBe(chapterId);
+      expect(ch.playerFactionId).toBe(expectedFaction);
+      const mainHero = ch.heroes.find((h) => h.id === ch.activeHeroId)!;
+      expect(mainHero.definitionId).toBe(FACTIONS[expectedFaction].startingHeroId);
+      expect(mainHero.level).toBe(1);
+    }
+  });
+
+  it('keeps Draconic carryover intact and remaps town, hero, and army on startChapter(1, "infernal")', () => {
+    const aldricLv5 = {
+      ...createHeroFromDefinition('aldric', 'player', 0, 0),
+      level: 5,
+      attack: 10,
+    };
+    const baseCh1Town = CHAPTERS[0].towns.find((t) => t.owner === 'player')!;
+    const baseAvailableByTier: Record<number, number> = {};
+    for (const [uId, qty] of Object.entries(baseCh1Town.availableUnits)) {
+      const tier = getUnit(uId).tier;
+      baseAvailableByTier[tier] = (baseAvailableByTier[tier] ?? 0) + qty;
+    }
+    const baseGarrisonCount = baseCh1Town.garrison.reduce((sum, s) => sum + (s?.count ?? 0), 0);
+
+    // Draconic Ch2 still preserves Aldric carryover snapshot
+    useGameStore.setState({
+      campaign: {
+        ...useGameStore.getState().campaign,
+        mainHeroSnapshot: snapshotHero(aldricLv5),
+      },
+    });
+    useGameStore.getState().startChapter(2);
+    const ch2Hero = useGameStore.getState().chapter!.heroes.find(
+      (h) => h.id === useGameStore.getState().chapter!.activeHeroId,
+    )!;
+    expect(ch2Hero.definitionId).toBe('aldric');
+    expect(ch2Hero.level).toBe(5);
+
+    // Infernal override on Chapter 1 switches hero, town faction, availableUnits, and garrison
+    useGameStore.getState().startChapter(1, 'infernal');
+    const state = useGameStore.getState();
+    const ch = state.chapter!;
+    const infernalOrder = getFactionUnitOrder('infernal');
+
+    expect(state.campaign.preferredFactionId).toBe('infernal');
+    expect(ch.playerFactionId).toBe('infernal');
+
+    const mainHero = ch.heroes.find((h) => h.id === ch.activeHeroId)!;
+    expect(mainHero.definitionId).toBe(FACTIONS.infernal.startingHeroId);
+    expect(mainHero.level).toBe(1);
+
+    const startTown = ch.towns.find((t) => t.owner === 'player')!;
+    expect(startTown.factionId).toBe('infernal');
+
+    const remappedAvailableByTier: Record<number, number> = {};
+    for (const [uId, qty] of Object.entries(startTown.availableUnits)) {
+      expect(infernalOrder).toContain(uId);
+      const tier = getUnit(uId).tier;
+      remappedAvailableByTier[tier] = (remappedAvailableByTier[tier] ?? 0) + qty;
+    }
+    expect(remappedAvailableByTier).toEqual(baseAvailableByTier);
+
+    let remappedGarrisonCount = 0;
+    for (const stack of startTown.garrison) {
+      if (!stack) continue;
+      expect(infernalOrder).toContain(stack.unitId);
+      remappedGarrisonCount += stack.count;
+    }
+    expect(remappedGarrisonCount).toBe(baseGarrisonCount);
+  });
+
+  it('supports combatReplayManual() after running auto-combat to Victory/Defeat', () => {
+    const ch = useGameStore.getState().chapter!;
+    const guard = ch.objects.find((o) => o.type === 'guard') ?? ch.objects.find((o) => o.type === 'prison')!;
+    expect(guard).toBeDefined();
+
+    // Place hero on guard tile and launch combat via store
+    useGameStore.setState({
+      chapter: {
+        ...ch,
+        heroes: ch.heroes.map((h) =>
+          h.id === ch.activeHeroId ? { ...h, x: guard.x, y: guard.y, movement: 2000 } : h,
+        ),
+      },
+    });
+    useGameStore.getState().moveSelectedHeroTo(guard.x, guard.y);
+
+    const initialState = useGameStore.getState();
+    const initialCombat = initialState.combat!;
+    expect(initialCombat).not.toBeNull();
+    expect(initialState.canReplayCombat).toBe(true);
+    expect(initialCombat.phase).toBe('deployment');
+
+    const actingHeroId = initialCombat.playerIsAttacker
+      ? initialCombat.attackerHeroId
+      : initialCombat.defenderHeroId!;
+    const initialMana = initialState.chapter!.heroes.find((h) => h.id === actingHeroId)!.mana;
+    const initialUnitsSnapshot = initialCombat.units.map((u) => ({
+      uid: u.uid,
+      unitId: u.unitId,
+      count: u.count,
+      currentHp: u.currentHp,
+      col: u.col,
+      row: u.row,
+    }));
+
+    // Start combat, enable auto-combat, and run until combat finishes
+    useGameStore.getState().combatStartBattle();
+    useGameStore.getState().combatToggleAuto();
+    expect(useGameStore.getState().combat!.autoCombat).toBe(true);
+    expect(useGameStore.getState().combat!.usedAutoCombat).toBe(true);
+
+    // Also simulate mana spent during battle
+    useGameStore.setState((s) => ({
+      chapter: s.chapter
+        ? {
+            ...s.chapter,
+            heroes: s.chapter.heroes.map((h) =>
+              h.id === actingHeroId ? { ...h, mana: Math.max(0, initialMana - 10) } : h,
+            ),
+          }
+        : null,
+    }));
+
+    for (let i = 0; i < 300; i++) {
+      const c = useGameStore.getState().combat;
+      if (!c || c.phase === 'victory' || c.phase === 'defeat') break;
+      useGameStore.getState().combatStepAuto();
+    }
+
+    const finished = useGameStore.getState().combat!;
+    expect(['victory', 'defeat']).toContain(finished.phase);
+    expect(finished.usedAutoCombat).toBe(true);
+    expect(finished.result).toBeDefined();
+
+    // Replay manually!
+    useGameStore.getState().combatReplayManual();
+    const replayedState = useGameStore.getState();
+    const replayed = replayedState.combat!;
+    expect(replayedState.canReplayCombat).toBe(true);
+    expect(replayed.phase).toBe('deployment');
+    expect(replayed.autoCombat).toBe(false);
+    expect(replayed.usedAutoCombat).toBe(false);
+    expect(replayed.result).toBeUndefined();
+    expect(replayed.vfxQueue).toEqual([]);
+    expect(replayed.selectedSpellId).toBeNull();
+    expect(
+      replayed.units.map((u) => ({
+        uid: u.uid,
+        unitId: u.unitId,
+        count: u.count,
+        currentHp: u.currentHp,
+        col: u.col,
+        row: u.row,
+      })),
+    ).toEqual(initialUnitsSnapshot);
+
+    const restoredMana = replayedState.chapter!.heroes.find((h) => h.id === actingHeroId)!.mana;
+    expect(restoredMana).toBe(initialMana);
+
+    // Fleeing clears replay snapshot
+    useGameStore.getState().combatFlee();
+    expect(useGameStore.getState().canReplayCombat).toBe(false);
+    expect(useGameStore.getState().combat).toBeNull();
   });
 });

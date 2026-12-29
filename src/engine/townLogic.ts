@@ -1,4 +1,10 @@
-import { BUILDINGS, SPELLS, UNITS } from '../data';
+import {
+  BUILDINGS,
+  getFactionBuildingMeta,
+  getFactionUnitForDwelling,
+  SPELLS,
+  UNITS,
+} from '../data';
 import type {
   BuildingId,
   HeroState,
@@ -109,7 +115,8 @@ export function canBuildBuilding(
   buildingId: BuildingId,
   resources: Resources,
 ): { ok: boolean; reason?: string } {
-  const def = BUILDINGS[buildingId];
+  if (!BUILDINGS[buildingId]) return { ok: false, reason: 'Bâtiment inconnu.' };
+  const def = getFactionBuildingMeta(town.factionId, buildingId);
   if (!def) return { ok: false, reason: 'Bâtiment inconnu.' };
   if (town.buildings.includes(buildingId)) {
     return { ok: false, reason: 'Déjà construit.' };
@@ -119,7 +126,7 @@ export function canBuildBuilding(
   }
   for (const req of def.requires) {
     if (!town.buildings.includes(req)) {
-      const reqName = BUILDINGS[req]?.name ?? req;
+      const reqName = getFactionBuildingMeta(town.factionId, req)?.name ?? BUILDINGS[req]?.name ?? req;
       return { ok: false, reason: `Requiert : ${reqName}.` };
     }
   }
@@ -139,12 +146,13 @@ export function buildBuilding(
     return { ok: false, town, resources, reason: check.reason };
   }
 
-  const def = BUILDINGS[buildingId];
+  const def = getFactionBuildingMeta(town.factionId, buildingId);
   const nextAvailable = { ...town.availableUnits };
-  if (def.dwellingUnitId) {
-    const unitDef = UNITS[def.dwellingUnitId];
+  const dwellingUnitId = getFactionUnitForDwelling(town.factionId, buildingId);
+  if (dwellingUnitId) {
+    const unitDef = UNITS[dwellingUnitId];
     const initial = def.initialGrowth ?? unitDef?.growth ?? 0;
-    nextAvailable[def.dwellingUnitId] = (nextAvailable[def.dwellingUnitId] ?? 0) + initial;
+    nextAvailable[dwellingUnitId] = (nextAvailable[dwellingUnitId] ?? 0) + initial;
   }
 
   const nextTown: TownState = {
@@ -277,12 +285,12 @@ export function processWeeklyGrowth(town: TownState): TownState {
   const nextAvailable = { ...town.availableUnits };
 
   for (const buildingId of town.buildings) {
-    const def = BUILDINGS[buildingId];
-    if (!def?.dwellingUnitId) continue;
-    const unit = UNITS[def.dwellingUnitId];
+    const dwellingUnitId = getFactionUnitForDwelling(town.factionId, buildingId);
+    if (!dwellingUnitId) continue;
+    const unit = UNITS[dwellingUnitId];
     if (!unit) continue;
     const growth = Math.max(1, Math.round(unit.growth * multiplier));
-    nextAvailable[def.dwellingUnitId] = (nextAvailable[def.dwellingUnitId] ?? 0) + growth;
+    nextAvailable[dwellingUnitId] = (nextAvailable[dwellingUnitId] ?? 0) + growth;
   }
 
   return {

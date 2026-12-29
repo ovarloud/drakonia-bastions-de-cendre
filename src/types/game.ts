@@ -109,6 +109,12 @@ export type ScreenId = 'title' | 'campaign' | 'adventure' | 'citadel' | 'combat'
 
 export type ArenaTheme = 'ash_plains' | 'volcanic_siege';
 
+export interface FactionBuildingOverride {
+  name: string;
+  description: string;
+  dwellingUnitId?: string;
+}
+
 export interface FactionDefinition {
   id: FactionId;
   name: string;
@@ -119,6 +125,11 @@ export interface FactionDefinition {
   accentColor: string;
   crestIcon: string;
   unitIds: string[];
+  citadelArt: string;
+  themeKey: 'draconic' | 'obsidian' | 'goblinoid' | 'infernal' | 'neutral';
+  startingHeroId: string;
+  citadelSubtitle: string;
+  buildingOverrides?: Partial<Record<BuildingId, FactionBuildingOverride>>;
 }
 
 export interface UnitDefinition {
@@ -441,6 +452,10 @@ export interface ChapterDefinition {
   victoryTownId?: string;
   victoryHeroId?: string;
   victoryObjectId?: string;
+  playerFactionId?: FactionId;
+  campaignArc?: 'draconic' | 'factions';
+  availableFromStart?: boolean;
+  coverArt?: string;
 }
 
 export interface Point2D {
@@ -465,6 +480,7 @@ export interface MapNotification {
 
 export interface ChapterRuntimeState {
   chapterId: number;
+  playerFactionId?: FactionId;
   day: number;
   week: number;
   resources: Resources;
@@ -601,6 +617,7 @@ export interface CombatState {
   spellCastThisRound: boolean;
   selectedSpellId: SpellId | null;
   autoCombat: boolean;
+  usedAutoCombat?: boolean;
   log: string[];
   vfxQueue: CombatVfxEvent[];
   result?: CombatResult;
@@ -692,6 +709,7 @@ export interface CampaignProgress {
   discoveredArtifactIds: string[];
   mainHeroSnapshot: HeroCarryoverSnapshot | null;
   legendarySnapshots: Record<string, HeroCarryoverSnapshot>;
+  preferredFactionId?: FactionId;
 }
 
 export interface GameSettings {

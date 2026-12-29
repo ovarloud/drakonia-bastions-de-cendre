@@ -1,7 +1,15 @@
-import { getChapter, HERO_DEFINITIONS } from '../data';
+import {
+  FACTIONS,
+  getChapter,
+  getFactionUnitOrder,
+  getUnit,
+  HERO_DEFINITIONS,
+  UNITS,
+} from '../data';
 import type {
   CampaignProgress,
   ChapterRuntimeState,
+  FactionId,
   HeroState,
   MapObject,
   Point2D,
@@ -428,31 +436,83 @@ function cloneHero(h: HeroState): HeroState {
   };
 }
 
+function remapUnitIdToFaction(oldUnitId: string, newOrder: string[]): string {
+  if (!UNITS[oldUnitId] || newOrder.length === 0) return oldUnitId;
+  const tier = getUnit(oldUnitId).tier;
+  return newOrder[tier - 1] ?? newOrder[newOrder.length - 1] ?? oldUnitId;
+}
+
+function adaptTownToFaction(town: TownState, targetFaction: FactionId): TownState {
+  const newOrder = getFactionUnitOrder(targetFaction);
+  if (newOrder.length === 0) {
+    return { ...town, factionId: targetFaction };
+  }
+
+  const availableUnits: Record<string, number> = {};
+  for (const [oldUnitId, qty] of Object.entries(town.availableUnits)) {
+    const newUnitId = remapUnitIdToFaction(oldUnitId, newOrder);
+    availableUnits[newUnitId] = (availableUnits[newUnitId] ?? 0) + qty;
+  }
+
+  const garrison = town.garrison.map((stack) =>
+    stack
+      ? {
+          unitId: remapUnitIdToFaction(stack.unitId, newOrder),
+          count: stack.count,
+        }
+      : null,
+  );
+
+  return {
+    ...town,
+    factionId: targetFaction,
+    availableUnits,
+    garrison,
+  };
+}
+
 export function createChapterRuntime(
   chapterId: number,
   campaign: CampaignProgress,
+  factionOverride?: FactionId,
 ): ChapterRuntimeState {
   const def = getChapter(chapterId);
+  const effectiveFaction: FactionId = factionOverride ?? def.playerFactionId ?? 'draconic';
   const terrain = def.terrain.map((row) => [...row]);
   const revealed: boolean[][] = Array.from({ length: def.height }, () =>
     Array.from({ length: def.width }, () => false),
   );
 
   const towns = def.towns.map(cloneTown);
+  if (factionOverride && factionOverride !== 'neutral') {
+    const startTownIdx = towns.findIndex((t) => t.owner === 'player');
+    if (startTownIdx !== -1 && towns[startTownIdx].factionId !== effectiveFaction) {
+      towns[startTownIdx] = adaptTownToFaction(towns[startTownIdx], effectiveFaction);
+    }
+  }
+
   const objects = def.objects.map(cloneObject);
   const enemyHeroes = def.enemyHeroes.map(cloneHero);
 
   const occupied = new Set<string>();
   for (const h of enemyHeroes) occupied.add(pointKey(h.x, h.y));
 
-  const mainDefId = campaign.mainHeroSnapshot?.definitionId ?? pickPrimaryHeroDefId();
+  const preferredHeroId = FACTIONS[effectiveFaction]?.startingHeroId ?? 'aldric';
+  const mainDefId = HERO_DEFINITIONS[preferredHeroId]
+    ? preferredHeroId
+    : pickPrimaryHeroDefId();
+  const mainSnapshot =
+    campaign.mainHeroSnapshot && campaign.mainHeroSnapshot.definitionId === mainDefId
+      ? campaign.mainHeroSnapshot
+      : null;
+
   const mainStart = findOpenSpawnTile(terrain, def.playerStart.x, def.playerStart.y, occupied);
   const mainHero = createHeroFromDefinition(
     mainDefId,
     'player',
     mainStart.x,
     mainStart.y,
-    campaign.mainHeroSnapshot,
+    mainSnapshot,
   );
   occupied.add(pointKey(mainHero.x, mainHero.y));
 
@@ -462,8 +522,6 @@ export function createChapterRuntime(
   for (const legendaryId of campaign.unlockedLegendaryHeroIds) {
     if (legendaryId === mainDefId) continue;
     if (!HERO_DEFINITIONS[legendaryId]) continue;
-    // Skip spawning if this legendary hero is the prison/guardian reward in the current chapter?
-    // No — if already unlocked in an earlier run/chapter, bring them alongside the player!
     const spawn = findOpenSpawnTile(terrain, mainHero.x, mainHero.y, occupied);
     const legendaryHero = createHeroFromDefinition(
       legendaryId,
@@ -485,6 +543,7 @@ export function createChapterRuntime(
 
   const runtime: ChapterRuntimeState = {
     chapterId: def.id,
+    playerFactionId: effectiveFaction,
     day: 1,
     week: 1,
     resources: { ...def.startingResources },

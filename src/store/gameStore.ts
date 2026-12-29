@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import { soundEngine } from '../audio/soundEngine';
 import {
   ARTIFACTS,
-  BUILDINGS,
   getChapter,
+  getFactionBuildingMeta,
   HERO_DEFINITIONS,
   TALENTS,
 } from '../data';
@@ -93,6 +93,27 @@ function createInitialCampaign(): CampaignProgress {
     mainHeroSnapshot: null,
     legendarySnapshots: {},
   };
+}
+
+let combatReplaySnapshot: {
+  combat: CombatState;
+  playerHeroId: string | undefined;
+  playerHeroMana: number;
+} | null = null;
+
+function captureCombatReplaySnapshot(
+  combat: CombatState,
+  playerHero?: HeroState | null,
+): void {
+  combatReplaySnapshot = {
+    combat: JSON.parse(JSON.stringify(combat)) as CombatState,
+    playerHeroId: playerHero?.id,
+    playerHeroMana: playerHero?.mana ?? 0,
+  };
+}
+
+function clearCombatReplaySnapshot(): void {
+  combatReplaySnapshot = null;
 }
 
 let notifSeq = 0;
@@ -399,7 +420,10 @@ function finalizeChapterOutcome(
     const nextCompleted = campaign.completedChapters.includes(chapter.chapterId)
       ? campaign.completedChapters
       : [...campaign.completedChapters, chapter.chapterId];
-    const nextHighest = Math.min(3, Math.max(campaign.highestUnlockedChapter, chapter.chapterId + 1));
+    const nextHighest =
+      def.campaignArc === 'factions'
+        ? campaign.highestUnlockedChapter
+        : Math.min(3, Math.max(campaign.highestUnlockedChapter, chapter.chapterId + 1));
     const snapshotted = updateSnapshotsFromChapter(
       {
         ...campaign,
@@ -514,6 +538,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             wallLevel: wallLevel === 0 ? undefined : wallLevel,
             obstaclesSeed: town.id,
           });
+          captureCombatReplaySnapshot(combat, hero);
           nextScreen = 'combat';
           syncMusicForScreen('combat');
         }
@@ -721,6 +746,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           isSiege: false,
           obstaclesSeed: obj.id,
         });
+        captureCombatReplaySnapshot(combat, hero);
         nextScreen = 'combat';
         syncMusicForScreen('combat');
         break;
@@ -739,6 +765,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       chapter: nextChapter,
       campaign: nextCampaign,
       combat,
+      canReplayCombat: combat ? true : state.canReplayCombat,
       screen: nextScreen,
       modals: [...state.modals, ...modalsOut],
       toast,
@@ -763,6 +790,7 @@ export const useGameStore = create<GameStore>((set, get) => {
     questJournalOpen: false,
     codexOpen: false,
     saveModalOpen: false,
+    canReplayCombat: false,
 
     setScreen(screen) {
       syncMusicForScreen(screen);
@@ -770,15 +798,20 @@ export const useGameStore = create<GameStore>((set, get) => {
     },
 
     startNewCampaign() {
+      clearCombatReplaySnapshot();
       const fresh = createInitialCampaign();
-      set({ campaign: fresh });
+      set({ campaign: fresh, canReplayCombat: false });
       get().startChapter(1);
     },
 
-    startChapter(chapterId) {
+    startChapter(chapterId, factionOverride) {
       const def = getChapter(chapterId);
-      const campaign = get().campaign;
-      const runtime = createChapterRuntime(chapterId, campaign);
+      const baseCampaign = get().campaign;
+      // Chapters marked availableFromStart: true are always playable regardless of highestUnlockedChapter.
+      const campaign: CampaignProgress = factionOverride
+        ? { ...baseCampaign, preferredFactionId: factionOverride }
+        : baseCampaign;
+      const runtime = createChapterRuntime(chapterId, campaign, factionOverride);
       const introModal: GameModal = {
         type: 'narrative',
         title: def.title,
@@ -786,11 +819,14 @@ export const useGameStore = create<GameStore>((set, get) => {
         paragraphs: def.introNarrative,
         ctaLabel: 'Entrer en campagne',
       };
+      clearCombatReplaySnapshot();
       syncMusicForScreen('adventure');
       set({
+        campaign,
         screen: 'adventure',
         chapter: runtime,
         combat: null,
+        canReplayCombat: false,
         modals: [introModal],
         heroSheetOpen: false,
         questJournalOpen: false,
@@ -806,12 +842,14 @@ export const useGameStore = create<GameStore>((set, get) => {
         get().startNewCampaign();
         return;
       }
+      clearCombatReplaySnapshot();
       safeSound(() => soundEngine.applySettings(payload.settings));
       syncMusicForScreen('adventure');
       set({
         campaign: payload.campaign,
         chapter: payload.chapterState,
         combat: null,
+        canReplayCombat: false,
         settings: payload.settings,
         screen: 'adventure',
         modals: [],
@@ -987,8 +1025,9 @@ export const useGameStore = create<GameStore>((set, get) => {
           wallLevel: wallLevel === 0 ? undefined : wallLevel,
           obstaclesSeed: collidedEnemyHero.id,
         });
+        captureCombatReplaySnapshot(combat, movedHero);
         syncMusicForScreen('combat');
-        set({ chapter: nextChapter, combat, screen: 'combat' });
+        set({ chapter: nextChapter, combat, canReplayCombat: true, screen: 'combat' });
         return;
       }
 
@@ -1009,8 +1048,9 @@ export const useGameStore = create<GameStore>((set, get) => {
           wallLevel: wallLevel === 0 ? undefined : wallLevel,
           obstaclesSeed: collidedEnemyTown.id,
         });
+        captureCombatReplaySnapshot(combat, movedHero);
         syncMusicForScreen('combat');
-        set({ chapter: nextChapter, combat, screen: 'combat' });
+        set({ chapter: nextChapter, combat, canReplayCombat: true, screen: 'combat' });
         return;
       }
 
@@ -1115,10 +1155,12 @@ export const useGameStore = create<GameStore>((set, get) => {
                 isSiege: false,
                 obstaclesSeed: `ambush_${nextDay}_${aiHero.id}`,
               });
+              captureCombatReplaySnapshot(combat, targetHero);
               syncMusicForScreen('combat');
               set({
                 chapter: updatedChapter,
                 combat,
+                canReplayCombat: true,
                 screen: 'combat',
                 toast: makeToast(`${getHeroName(aiHero)} attaque ${getHeroName(targetHero)} !`, 'danger'),
               });
@@ -1146,10 +1188,12 @@ export const useGameStore = create<GameStore>((set, get) => {
                 wallLevel: wallLevel === 0 ? undefined : wallLevel,
                 obstaclesSeed: `def_${nextDay}_${targetTown.id}`,
               });
+              captureCombatReplaySnapshot(combat, defendingHero ?? null);
               syncMusicForScreen('combat');
               set({
                 chapter: updatedChapter,
                 combat,
+                canReplayCombat: true,
                 screen: 'combat',
                 toast: makeToast(`${getHeroName(aiHero)} assiège ${targetTown.name} !`, 'danger'),
               });
@@ -1220,7 +1264,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       }
 
       let heroes = chapter.heroes;
-      const bDef = BUILDINGS[buildingId];
+      const bDef = getFactionBuildingMeta(town.factionId, buildingId);
       if (bDef?.mageGuildLevel) {
         heroes = heroes.map((h) => {
           if (h.owner === 'player' && !h.defeated && h.x === town.x && h.y === town.y) {
@@ -1700,7 +1744,14 @@ export const useGameStore = create<GameStore>((set, get) => {
     combatToggleAuto() {
       const combat = get().combat;
       if (!combat) return;
-      set({ combat: { ...combat, autoCombat: !combat.autoCombat } });
+      const nextAuto = !combat.autoCombat;
+      set({
+        combat: {
+          ...combat,
+          autoCombat: nextAuto,
+          usedAutoCombat: nextAuto ? true : combat.usedAutoCombat,
+        },
+      });
     },
 
     combatStepAuto() {
@@ -1709,6 +1760,7 @@ export const useGameStore = create<GameStore>((set, get) => {
       const activeUnit = combat.units.find((u) => u.uid === combat.activeUnitId && u.count > 0);
       if (!activeUnit) return;
 
+      const usedAutoCombat = Boolean(combat.usedAutoCombat || combat.autoCombat);
       const prevVfx = combat.vfxQueue.length;
       const aiHeroId =
         activeUnit.owner === 'attacker' ? combat.attackerHeroId : combat.defenderHeroId;
@@ -1725,7 +1777,9 @@ export const useGameStore = create<GameStore>((set, get) => {
         };
       }
 
-      let nextCombat = step.state;
+      let nextCombat: CombatState = usedAutoCombat
+        ? { ...step.state, usedAutoCombat: true }
+        : step.state;
       if (nextCombat.phase === 'victory' || nextCombat.phase === 'defeat') {
         const obj = nextCombat.sourceObjectId
           ? chapter.objects.find((o) => o.id === nextCombat.sourceObjectId)
@@ -1751,11 +1805,44 @@ export const useGameStore = create<GameStore>((set, get) => {
     combatFlee() {
       const combat = get().combat;
       if (!combat) return;
+      clearCombatReplaySnapshot();
       syncMusicForScreen('adventure');
       set({
         combat: null,
+        canReplayCombat: false,
         screen: 'adventure',
         toast: makeToast('Retraite tactique vers la carte d’aventure.', 'info'),
+      });
+    },
+
+    combatReplayManual() {
+      const { chapter, combat } = get();
+      if (!combatReplaySnapshot || !chapter || !combat) return;
+      const restored: CombatState = {
+        ...(JSON.parse(JSON.stringify(combatReplaySnapshot.combat)) as CombatState),
+        phase: 'deployment',
+        autoCombat: false,
+        usedAutoCombat: false,
+        result: undefined,
+        vfxQueue: [],
+        selectedSpellId: null,
+      };
+      const restoredChapter: ChapterRuntimeState = combatReplaySnapshot.playerHeroId
+        ? {
+            ...chapter,
+            heroes: chapter.heroes.map((h) =>
+              h.id === combatReplaySnapshot!.playerHeroId
+                ? { ...h, mana: combatReplaySnapshot!.playerHeroMana }
+                : h,
+            ),
+          }
+        : chapter;
+      safeSound(() => soundEngine.playSfx('click'));
+      set({
+        combat: restored,
+        chapter: restoredChapter,
+        canReplayCombat: true,
+        toast: makeToast('Combat réinitialisé en mode manuel !', 'gold'),
       });
     },
 
@@ -1945,9 +2032,11 @@ export const useGameStore = create<GameStore>((set, get) => {
       nextChapter = endEval.chapter;
       nextCampaign = endEval.campaign;
 
+      clearCombatReplaySnapshot();
       syncMusicForScreen('adventure');
       set((state) => ({
         combat: null,
+        canReplayCombat: false,
         screen: 'adventure',
         chapter: nextChapter,
         campaign: nextCampaign,
@@ -1992,12 +2081,14 @@ export const useGameStore = create<GameStore>((set, get) => {
         set({ toast: makeToast('Sauvegarde introuvable.', 'danger') });
         return false;
       }
+      clearCombatReplaySnapshot();
       safeSound(() => soundEngine.applySettings(payload.settings));
       syncMusicForScreen('adventure');
       set({
         campaign: payload.campaign,
         chapter: payload.chapterState,
         combat: null,
+        canReplayCombat: false,
         settings: payload.settings,
         screen: 'adventure',
         saveModalOpen: false,
@@ -2033,12 +2124,14 @@ export const useGameStore = create<GameStore>((set, get) => {
       if (!res.ok) {
         return { ok: false, error: res.error };
       }
+      clearCombatReplaySnapshot();
       safeSound(() => soundEngine.applySettings(res.payload.settings));
       syncMusicForScreen('adventure');
       set({
         campaign: res.payload.campaign,
         chapter: res.payload.chapterState,
         combat: null,
+        canReplayCombat: false,
         settings: res.payload.settings,
         screen: 'adventure',
         saveModalOpen: false,

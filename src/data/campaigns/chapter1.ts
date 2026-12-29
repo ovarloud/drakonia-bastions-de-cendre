@@ -1,4 +1,5 @@
 import { ChapterDefinition, TerrainType } from '../../types/game';
+import { ART } from '../artManifest';
 
 function buildChapter1Terrain(): TerrainType[][] {
   const layout = [
@@ -406,4 +407,7 @@ export const CHAPTER_1: ChapterDefinition = {
     'Kaelen l’Invaincu est emprisonné dans la Forteresse-Prison au sud-est, derrière la coulée de lave.',
   bossName: 'Grishnak le Pillard',
   victoryTownId: 'ch1_enemy_outpost',
+  playerFactionId: 'draconic',
+  campaignArc: 'draconic',
+  coverArt: ART.citadelPanorama,
 };

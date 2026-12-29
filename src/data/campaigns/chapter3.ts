@@ -1,4 +1,5 @@
 import { ChapterDefinition, TerrainType } from '../../types/game';
+import { ART } from '../artManifest';
 
 function buildChapter3Terrain(): TerrainType[][] {
   const layout = [
@@ -410,4 +411,7 @@ export const CHAPTER_3: ChapterDefinition = {
   bossName: 'Malvorn, Seigneur des Cendres Mortes',
   victoryTownId: 'ch3_boss_citadel',
   victoryHeroId: 'hero_enemy_malvorn',
+  playerFactionId: 'draconic',
+  campaignArc: 'draconic',
+  coverArt: ART.arenaVolcanicSiege,
 };
