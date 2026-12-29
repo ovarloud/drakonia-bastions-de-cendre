@@ -1,0 +1,37 @@
+{
+  "name": "Drakonia : Les Bastions de Cendre",
+  "short_name": "Drakonia",
+  "description": "Jeu de stratégie tactique au tour par tour Dark Fantasy inspiré de Heroes of Might and Magic III et Donjons & Dragons.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b090c",
+  "theme_color": "#0b090c",
+  "categories": ["games", "strategy"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./icons/favicon-64.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    }
+  ]
+}

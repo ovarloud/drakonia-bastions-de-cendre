@@ -1,0 +1,407 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-display: 'Palatino Linotype', 'Book Antiqua', Palatino, 'URW Palladio L', Georgia, serif;
+    --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    min-height: 100%;
+    min-height: 100dvh;
+    background-color: #0b090c;
+    color: #e8dcc4;
+    font-family: var(--font-body);
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
+  /* Custom dark fantasy scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 168, 83, 0.35) rgba(18, 14, 21, 0.7);
+  }
+
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: rgba(11, 9, 12, 0.75);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(212, 168, 83, 0.45), rgba(168, 127, 50, 0.35));
+    border-radius: 9999px;
+    border: 1px solid rgba(11, 9, 12, 0.8);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, rgba(243, 210, 132, 0.65), rgba(212, 168, 83, 0.55));
+  }
+}
+
+@layer components {
+  .panel-obsidian {
+    background:
+      linear-gradient(165deg, rgba(34, 26, 40, 0.94) 0%, rgba(18, 14, 21, 0.96) 55%, rgba(12, 9, 14, 0.98) 100%);
+    border: 1px solid rgba(168, 127, 50, 0.35);
+    box-shadow:
+      inset 0 1px 0 rgba(248, 227, 168, 0.12),
+      inset 0 0 24px rgba(0, 0, 0, 0.55),
+      0 14px 36px rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .panel-gold {
+    position: relative;
+    background:
+      linear-gradient(165deg, rgba(42, 31, 46, 0.95) 0%, rgba(20, 15, 22, 0.97) 58%, rgba(12, 9, 14, 0.99) 100%);
+    border: 1px solid rgba(212, 168, 83, 0.65);
+    box-shadow:
+      inset 0 0 0 1px rgba(120, 87, 30, 0.45),
+      inset 0 0 0 3px rgba(18, 14, 21, 0.85),
+      inset 0 0 0 4px rgba(212, 168, 83, 0.25),
+      0 0 24px rgba(212, 168, 83, 0.18),
+      0 18px 44px rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .panel-ember {
+    background:
+      linear-gradient(160deg, rgba(58, 22, 16, 0.92) 0%, rgba(26, 13, 16, 0.96) 60%, rgba(14, 9, 12, 0.98) 100%);
+    border: 1px solid rgba(245, 110, 40, 0.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 139, 61, 0.24),
+      0 0 20px rgba(232, 93, 38, 0.22),
+      0 12px 30px rgba(0, 0, 0, 0.7);
+  }
+
+  .btn-gilded {
+    position: relative;
+    background: linear-gradient(180deg, #b88934 0%, #8e6320 52%, #684414 100%);
+    border: 1px solid #f3d284;
+    color: #fff6df;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 243, 204, 0.45),
+      0 4px 16px rgba(0, 0, 0, 0.6),
+      0 0 18px rgba(212, 168, 83, 0.2);
+    transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+  }
+
+  .btn-gilded:hover:not(:disabled) {
+    filter: brightness(1.12);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 243, 204, 0.6),
+      0 6px 20px rgba(0, 0, 0, 0.65),
+      0 0 26px rgba(243, 210, 132, 0.35);
+  }
+
+  .btn-gilded:active:not(:disabled) {
+    transform: translateY(1px) scale(0.99);
+  }
+
+  .btn-ember {
+    position: relative;
+    background: linear-gradient(180deg, #e85d26 0%, #b83c14 55%, #7c1f0e 100%);
+    border: 1px solid #ffad6b;
+    color: #fff4e8;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 214, 173, 0.4),
+      0 4px 16px rgba(0, 0, 0, 0.6),
+      0 0 20px rgba(232, 93, 38, 0.3);
+    transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+  }
+
+  .btn-ember:hover:not(:disabled) {
+    filter: brightness(1.12);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 214, 173, 0.55),
+      0 6px 20px rgba(0, 0, 0, 0.65),
+      0 0 28px rgba(255, 139, 61, 0.45);
+  }
+
+  .btn-ember:active:not(:disabled) {
+    transform: translateY(1px) scale(0.99);
+  }
+
+  .btn-obsidian {
+    background: linear-gradient(180deg, rgba(44, 34, 52, 0.92) 0%, rgba(22, 17, 26, 0.95) 100%);
+    border: 1px solid rgba(212, 168, 83, 0.38);
+    color: #e8dcc4;
+    box-shadow:
+      inset 0 1px 0 rgba(248, 227, 168, 0.1),
+      0 4px 12px rgba(0, 0, 0, 0.5);
+    transition: background 150ms ease, border-color 150ms ease, transform 150ms ease, color 150ms ease;
+  }
+
+  .btn-obsidian:hover:not(:disabled) {
+    border-color: rgba(243, 210, 132, 0.72);
+    color: #f8e3a8;
+    background: linear-gradient(180deg, rgba(58, 44, 68, 0.95) 0%, rgba(28, 21, 34, 0.97) 100%);
+  }
+
+  .btn-obsidian:active:not(:disabled) {
+    transform: translateY(1px) scale(0.99);
+  }
+
+  .btn-obsidian:disabled,
+  .btn-gilded:disabled,
+  .btn-ember:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    filter: grayscale(0.45);
+  }
+
+  /* Rarity Frames */
+  .rarity-common {
+    border: 1px solid rgba(186, 174, 152, 0.42);
+    background: linear-gradient(155deg, rgba(35, 31, 38, 0.9), rgba(18, 15, 20, 0.96));
+    box-shadow: inset 0 0 14px rgba(186, 174, 152, 0.08);
+  }
+
+  .rarity-rare {
+    border: 1px solid rgba(86, 168, 245, 0.65);
+    background: linear-gradient(155deg, rgba(20, 34, 52, 0.92), rgba(14, 18, 28, 0.97));
+    box-shadow:
+      inset 0 0 18px rgba(86, 168, 245, 0.16),
+      0 0 14px rgba(59, 130, 246, 0.22);
+  }
+
+  .rarity-epic {
+    border: 1px solid rgba(186, 112, 255, 0.72);
+    background: linear-gradient(155deg, rgba(42, 22, 60, 0.92), rgba(18, 12, 28, 0.97));
+    box-shadow:
+      inset 0 0 20px rgba(186, 112, 255, 0.18),
+      0 0 16px rgba(168, 85, 247, 0.26);
+  }
+
+  .rarity-legendary {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255, 205, 92, 0.88);
+    background: linear-gradient(145deg, rgba(64, 38, 16, 0.94), rgba(32, 16, 14, 0.97) 58%, rgba(22, 12, 18, 0.98));
+    box-shadow:
+      inset 0 0 24px rgba(255, 166, 48, 0.24),
+      0 0 20px rgba(245, 158, 11, 0.34),
+      0 0 36px rgba(232, 93, 38, 0.18);
+  }
+
+  .rarity-legendary::after {
+    content: '';
+    position: absolute;
+    inset: -120% -60%;
+    background: linear-gradient(
+      115deg,
+      transparent 40%,
+      rgba(255, 232, 163, 0.12) 48%,
+      rgba(255, 242, 198, 0.24) 50%,
+      rgba(255, 200, 96, 0.1) 52%,
+      transparent 60%
+    );
+    transform: translateX(-60%) rotate(12deg);
+    animation: legendary-shimmer 4.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  /* Safe-area inset utilities */
+  .pt-safe {
+    padding-top: max(0.5rem, var(--sat));
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.5rem, var(--sab));
+  }
+
+  .pl-safe {
+    padding-left: max(0.5rem, var(--sal));
+  }
+
+  .pr-safe {
+    padding-right: max(0.5rem, var(--sar));
+  }
+
+  .px-safe {
+    padding-left: max(0.5rem, var(--sal));
+    padding-right: max(0.5rem, var(--sar));
+  }
+
+  .touch-pan {
+    touch-action: none;
+  }
+
+  .gilded-text {
+    background: linear-gradient(180deg, #fff6da 0%, #f3d284 42%, #d4a853 68%, #9b6c22 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 3px 12px rgba(0, 0, 0, 0.85));
+  }
+
+  .rune-divider {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(212, 168, 83, 0.2) 18%,
+      rgba(243, 210, 132, 0.72) 50%,
+      rgba(212, 168, 83, 0.2) 82%,
+      transparent 100%
+    );
+  }
+}
+
+/* Terrain patterns & animated molten glow for Adventure Map */
+.tile-ash_plain {
+  background:
+    radial-gradient(circle at 28% 30%, rgba(120, 108, 114, 0.28), transparent 55%),
+    radial-gradient(circle at 75% 72%, rgba(72, 60, 68, 0.35), transparent 50%),
+    linear-gradient(145deg, #322a30 0%, #241e24 55%, #1d181e 100%);
+}
+
+.tile-obsidian_road {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(212, 168, 83, 0.08) 0px,
+      rgba(212, 168, 83, 0.08) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    linear-gradient(145deg, #4b414c 0%, #382f3a 55%, #2b232d 100%);
+  box-shadow: inset 0 0 0 1px rgba(212, 168, 83, 0.16);
+}
+
+.tile-lava {
+  background:
+    radial-gradient(circle at 30% 40%, rgba(255, 198, 72, 0.85) 0%, rgba(232, 93, 38, 0.75) 32%, transparent 68%),
+    radial-gradient(circle at 72% 65%, rgba(255, 139, 61, 0.75) 0%, rgba(158, 27, 36, 0.85) 45%, #3d0a0a 100%);
+  animation: lava-pulse 3.6s ease-in-out infinite alternate;
+}
+
+.tile-mountain {
+  background:
+    linear-gradient(160deg, #544956 0%, #2e2630 50%, #19141b 100%);
+}
+
+.tile-scorched_forest {
+  background:
+    radial-gradient(circle at 50% 45%, rgba(86, 52, 34, 0.45), transparent 62%),
+    linear-gradient(155deg, #2b211f 0%, #1d1717 65%, #151011 100%);
+}
+
+.tile-volcanic_ridge {
+  background:
+    linear-gradient(145deg, #432425 0%, #281517 55%, #180d0f 100%);
+}
+
+.tile-ruins_ground {
+  background:
+    linear-gradient(135deg, rgba(168, 127, 50, 0.14) 0%, transparent 45%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 1px,
+      transparent 1px,
+      transparent 14px
+    ),
+    linear-gradient(145deg, #3c3438 0%, #292228 60%, #1e181e 100%);
+}
+
+@keyframes legendary-shimmer {
+  0%,
+  18% {
+    transform: translateX(-85%) rotate(12deg);
+  }
+  50%,
+  100% {
+    transform: translateX(85%) rotate(12deg);
+  }
+}
+
+@keyframes lava-pulse {
+  0% {
+    filter: brightness(0.9) saturate(1.05);
+  }
+  100% {
+    filter: brightness(1.16) saturate(1.25);
+  }
+}
+
+@keyframes beacon-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes active-ring {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.45;
+  }
+}
+
+@keyframes path-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-beacon {
+  animation: beacon-float 2.8s ease-in-out infinite;
+}
+
+.animate-active-ring {
+  animation: active-ring 1.9s ease-in-out infinite;
+}
+
+.animate-path-dash {
+  animation: path-dash 1.1s linear infinite;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
